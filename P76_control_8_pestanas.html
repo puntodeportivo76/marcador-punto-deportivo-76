@@ -1176,7 +1176,10 @@ html.p76OverlayMode #p76TimingBreakDisplay:not([hidden]){position:fixed;inset:0;
 <button class="action fullBtn" id="logoutBtn" style="display:none;margin-top:8px" type="button">CERRAR SESIÓN</button>
 <p id="authMessage" role="status" style="color:#fff;overflow-wrap:anywhere;margin-top:8px"></p>
 </div>
-<div id="remotePanel" style="display:none"><div aria-live="polite" class="p76-connection" id="p76Connection"><span class="p76-dot"></span><span>Conectado · Control habilitado</span><button id="p76Fullscreen" type="button" aria-pressed="false" hidden>Pantalla completa</button><span id="p76FullscreenStatus" role="status"></span></div><nav class="p76-tabs" id="p76Tabs"><button class="p76-tab active" data-tab="0" type="button">Partido</button><button class="p76-tab" data-tab="1" type="button">Faltas / puntos</button><button class="p76-tab" data-tab="3" type="button">Equipos</button><button class="p76-tab" data-tab="4" type="button">Pantalla</button><button class="p76-tab" data-tab="6" type="button">Jugadores</button><button class="p76-tab" data-tab="8" type="button">Estadísticas</button><button class="p76-tab" data-tab="7" type="button">⚙ Config.</button></nav><div class="p76-tabpanel active" data-panel="0"><div class="p76-group"><div class="v5action"><b>INICIO Y CIERRE</b><div class="v5row"><button class="p76-extra-btn" id="p76StartMatch">Iniciar partido</button><button class="p76-extra-btn" id="p76EndMatch">Finalizar partido</button></div><button class="p76-extra-btn" id="p76PauseAll" type="button" aria-pressed="false">⏸ PAUSAR TODO</button></div><div class="v5action"><b>POSESIÓN</b><div class="v5row"><button class="p76-extra-btn" id="p76Possession">Cambiar posesión</button></div></div><div class="v5action"><b>24 / 14 SEGUNDOS</b><div class="v5row"><button class="p76-extra-btn" id="p76Shot24">24 segundos</button><button class="p76-extra-btn" id="p76Shot14">14 segundos</button><button class="p76-extra-btn" id="p76ShotSwitch" type="button">CAMBIAR</button></div></div><p class="p76-help">CAMBIAR pasa al otro equipo y reinicia 24 s sin detener el reloj del período. 24 cambia de equipo y prepara 24 s; 14 conserva el equipo y continúa descontando si el reloj estaba en marcha.</p></div><section class="v11-partido-clock">
+<div id="remotePanel" style="display:none"><section id="p76RotateNotice" aria-labelledby="p76RotateTitle">
+  <h2 id="p76RotateTitle">Gira el teléfono a horizontal</h2>
+  <p>El control remoto aparecerá al girar el dispositivo.</p>
+</section><div aria-live="polite" class="p76-connection" id="p76Connection"><span class="p76-dot"></span><span>Conectado · Control habilitado</span><button id="p76Fullscreen" type="button" aria-pressed="false" hidden>Pantalla completa</button><span id="p76FullscreenStatus" role="status"></span></div><nav class="p76-tabs" id="p76Tabs"><button class="p76-tab active" data-tab="0" type="button">Partido</button><button class="p76-tab" data-tab="1" type="button">Faltas / puntos</button><button class="p76-tab" data-tab="3" type="button">Equipos</button><button class="p76-tab" data-tab="4" type="button">Pantalla</button><button class="p76-tab" data-tab="6" type="button">Jugadores</button><button class="p76-tab" data-tab="8" type="button">Estadísticas</button><button class="p76-tab" data-tab="7" type="button">⚙ Config.</button></nav><div class="p76-tabpanel active" data-panel="0"><div class="p76-group"><div class="v5action"><b>INICIO Y CIERRE</b><div class="v5row"><button class="p76-extra-btn" id="p76StartMatch">Iniciar partido</button><button class="p76-extra-btn" id="p76EndMatch">Finalizar partido</button></div><button class="p76-extra-btn" id="p76PauseAll" type="button" aria-pressed="false">⏸ PAUSAR TODO</button></div><div class="v5action"><b>POSESIÓN</b><div class="v5row"><button class="p76-extra-btn" id="p76Possession">Cambiar posesión</button></div></div><div class="v5action"><b>24 / 14 SEGUNDOS</b><div class="v5row"><button class="p76-extra-btn" id="p76Shot24">24 segundos</button><button class="p76-extra-btn" id="p76Shot14">14 segundos</button><button class="p76-extra-btn" id="p76ShotSwitch" type="button">CAMBIAR</button></div></div><p class="p76-help">CAMBIAR pasa al otro equipo y reinicia 24 s sin detener el reloj del período. 24 cambia de equipo y prepara 24 s; 14 conserva el equipo y continúa descontando si el reloj estaba en marcha.</p></div><section class="v11-partido-clock">
 <div class="v10-clock v11-clock-partido">
  <fieldset id="p76TimingSettings">
   <legend>Duraciones del partido</legend>
@@ -3681,3 +3684,19 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   schedule();
 })();
 </script>
+
+<style id="p76-remote-landscape-only">
+#controls #p76RotateNotice { display: none; }
+@media (orientation: portrait) {
+  #controls #remotePanel > :not(#p76RotateNotice) { display: none !important; }
+  #controls #remotePanel #p76RotateNotice {
+    display: block;
+    margin: 8px 0;
+    padding: 16px 12px;
+    text-align: center;
+    color: #fff;
+  }
+  #controls #p76RotateNotice h2 { margin: 0 0 6px; font-size: 18px; }
+  #controls #p76RotateNotice p { margin: 0; font-size: 13px; }
+}
+</style>
