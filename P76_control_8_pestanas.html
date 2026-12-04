@@ -1143,8 +1143,7 @@ html,body{overflow-x:hidden!important}
 <style>
 #p76TimingBreakDisplay{background:#168348;color:#fff;padding:12px;text-align:center;font-size:clamp(18px,4vw,42px);font-weight:800}
 html.p76OverlayMode #p76TimingBreakDisplay:not([hidden]){position:fixed;inset:0;z-index:99999;display:grid;place-items:center}
-#p76TimingSettings{min-width:0;grid-column:1/-1;margin:6px 0}
-#p76TimingSettings label{display:block;margin:6px 0}
+
 </style>
 <body>
 <section id="scoreboard">
@@ -1177,11 +1176,35 @@ html.p76OverlayMode #p76TimingBreakDisplay:not([hidden]){position:fixed;inset:0;
 <button class="action fullBtn" id="logoutBtn" style="display:none;margin-top:8px" type="button">CERRAR SESIÓN</button>
 <p id="authMessage" role="status" style="color:#fff;overflow-wrap:anywhere;margin-top:8px"></p>
 </div>
-<div id="remotePanel" style="display:none"><div aria-live="polite" class="p76-connection" id="p76Connection"><span class="p76-dot"></span> Conectado · Control habilitado</div><nav class="p76-tabs" id="p76Tabs"><button class="p76-tab active" data-tab="0" type="button">Partido</button><button class="p76-tab" data-tab="1" type="button">Faltas / puntos</button><button class="p76-tab" data-tab="3" type="button">Equipos</button><button class="p76-tab" data-tab="4" type="button">Pantalla</button><button class="p76-tab" data-tab="6" type="button">Jugadores</button><button class="p76-tab" data-tab="8" type="button">Estadísticas</button><button class="p76-tab" data-tab="7" type="button">⚙ Config.</button></nav><div class="p76-tabpanel active" data-panel="0"><div class="p76-group"><div class="v5action"><b>INICIO Y CIERRE</b><div class="v5row"><button class="p76-extra-btn" id="p76StartMatch">Iniciar partido</button><button class="p76-extra-btn" id="p76EndMatch">Finalizar partido</button></div><button class="p76-extra-btn" id="p76PauseAll" type="button" aria-pressed="false">⏸ PAUSAR TODO</button></div><div class="v5action"><b>POSESIÓN</b><div class="v5row"><button class="p76-extra-btn" id="p76Possession">Cambiar posesión</button></div></div><div class="v5action"><b>24 / 14 SEGUNDOS</b><div class="v5row"><button class="p76-extra-btn" id="p76Shot24">24 segundos</button><button class="p76-extra-btn" id="p76Shot14">14 segundos</button><button class="p76-extra-btn" id="p76ShotSwitch" type="button">CAMBIAR</button></div></div><p class="p76-help">CAMBIAR pasa al otro equipo y reinicia 24 s sin detener el reloj del período. 24 cambia de equipo y prepara 24 s; 14 conserva el equipo y continúa descontando si el reloj estaba en marcha.</p></div><section class="v11-partido-clock"><div class="v10-clock v11-clock-partido"><div class="v11-clock-title">RELOJ Y PERÍODO</div><div class="v11-clock-row"><label>Minutos<input id="v10MinutesPartido" inputmode="numeric" max="99" min="0" type="number" value="10"/></label><label>Segundos<input id="v10SecondsPartido" inputmode="numeric" max="59" min="0" type="number" value="0"/></label><label>Período<select id="v10PeriodPartido"><option value="1">1º período</option><option value="2">2º período</option><option value="3">3º período</option><option value="4">4º período</option><option value="EX">Prórroga</option></select></label><fieldset id="p76TimingSettings"><legend>Descansos y prórroga</legend>
-<label>Descanso entre períodos (segundos)<input id="p76TimingBreak" type="number" min="0" max="5999" step="1" value="0"></label>
-<label>Medio tiempo (segundos)<input id="p76TimingHalftime" type="number" min="0" max="5999" step="1" value="0"></label>
-<label>Prórroga (segundos)<input id="p76TimingOvertime" type="number" min="1" max="5999" step="1" value="300"></label>
-<p id="p76TimingStatus" role="status"></p></fieldset><button id="v10ApplyPartido">Aplicar tiempo</button><button id="v10NextPartido">Siguiente período</button><button id="v10ResetClockPartido">Reiniciar reloj</button><button id="v10ResetGamePartido">Reiniciar partido</button></div></div></section><div class="p76-break-settings" id="p76BreakSettings"><strong>DESCANSOS</strong><div class="p76-break-setting-pair"><label for="p76Break13">1.º y 3.º (seg.)</label><input type="number" id="p76Break13" min="0" max="3600" value="10"><button type="button" id="p76ApplyBreak13">Aplicar</button></div><span class="p76-break-slash">/</span><div class="p76-break-setting-pair"><label for="p76Break2">2.º (seg.)</label><input type="number" id="p76Break2" min="0" max="3600" value="15"><button type="button" id="p76ApplyBreak2">Aplicar</button></div><div class="p76-break-actions"><button type="button" id="p76BreakPause" style="background:#d79b13">Pausar</button><button type="button" id="p76BreakResume" style="background:#08bfa7">Continuar</button><button type="button" id="p76BreakStop" style="background:#7b1f37;color:white">Detener</button></div><span id="p76BreakStatus"></span></div></div><div class="p76-tabpanel" data-panel="1"><div class="p76-grid-two"><div class="p76-group"><div class="remoteCard scoreCard">
+<div id="remotePanel" style="display:none"><div aria-live="polite" class="p76-connection" id="p76Connection"><span class="p76-dot"></span> Conectado · Control habilitado</div><nav class="p76-tabs" id="p76Tabs"><button class="p76-tab active" data-tab="0" type="button">Partido</button><button class="p76-tab" data-tab="1" type="button">Faltas / puntos</button><button class="p76-tab" data-tab="3" type="button">Equipos</button><button class="p76-tab" data-tab="4" type="button">Pantalla</button><button class="p76-tab" data-tab="6" type="button">Jugadores</button><button class="p76-tab" data-tab="8" type="button">Estadísticas</button><button class="p76-tab" data-tab="7" type="button">⚙ Config.</button></nav><div class="p76-tabpanel active" data-panel="0"><div class="p76-group"><div class="v5action"><b>INICIO Y CIERRE</b><div class="v5row"><button class="p76-extra-btn" id="p76StartMatch">Iniciar partido</button><button class="p76-extra-btn" id="p76EndMatch">Finalizar partido</button></div><button class="p76-extra-btn" id="p76PauseAll" type="button" aria-pressed="false">⏸ PAUSAR TODO</button></div><div class="v5action"><b>POSESIÓN</b><div class="v5row"><button class="p76-extra-btn" id="p76Possession">Cambiar posesión</button></div></div><div class="v5action"><b>24 / 14 SEGUNDOS</b><div class="v5row"><button class="p76-extra-btn" id="p76Shot24">24 segundos</button><button class="p76-extra-btn" id="p76Shot14">14 segundos</button><button class="p76-extra-btn" id="p76ShotSwitch" type="button">CAMBIAR</button></div></div><p class="p76-help">CAMBIAR pasa al otro equipo y reinicia 24 s sin detener el reloj del período. 24 cambia de equipo y prepara 24 s; 14 conserva el equipo y continúa descontando si el reloj estaba en marcha.</p></div><section class="v11-partido-clock">
+<div class="v10-clock v11-clock-partido">
+ <fieldset id="p76TimingSettings">
+  <legend>Duraciones del partido</legend>
+  <div class="p76-duration-grid">
+   <div class="p76-duration-card">
+    <strong>Período regular</strong>
+    <div class="p76-duration-period">
+     <label class="p76-duration-field">Minutos<span class="p76-duration-value"><input id="v10MinutesPartido" inputmode="numeric" max="99" min="0" type="number" value="10"/><span aria-hidden="true">min</span></span></label>
+     <label class="p76-duration-field">Segundos<span class="p76-duration-value"><input id="v10SecondsPartido" inputmode="numeric" max="59" min="0" type="number" value="0"/><span aria-hidden="true">s</span></span></label>
+    </div>
+   </div>
+   <div class="p76-duration-card"><label class="p76-duration-field">Descanso entre períodos<span class="p76-duration-value"><input id="p76TimingBreak" type="number" min="0" max="5999" step="1" value="0"><span aria-hidden="true">s</span></span></label></div>
+   <div class="p76-duration-card"><label class="p76-duration-field">Medio tiempo<span class="p76-duration-value"><input id="p76TimingHalftime" type="number" min="0" max="5999" step="1" value="0"><span aria-hidden="true">s</span></span></label></div>
+   <div class="p76-duration-card"><label class="p76-duration-field">Prórroga<span class="p76-duration-value"><input id="p76TimingOvertime" type="number" min="1" max="5999" step="1" value="300"><span aria-hidden="true">s</span></span></label></div>
+  </div>
+  <div class="p76-duration-actions">
+   <button id="v10ApplyPartido">Guardar duraciones</button>
+   <p id="p76TimingStatus" role="status"></p>
+  </div>
+ </fieldset>
+ <div class="v11-clock-row p76-clock-actions">
+  <label>Período<select id="v10PeriodPartido"><option value="1">1º período</option><option value="2">2º período</option><option value="3">3º período</option><option value="4">4º período</option><option value="EX">Prórroga</option></select></label>
+  <button id="v10NextPartido">Siguiente período</button>
+  <button id="v10ResetClockPartido">Reiniciar reloj</button>
+  <button id="v10ResetGamePartido">Reiniciar partido</button>
+ </div>
+</div>
+</section><div class="p76-break-settings" id="p76BreakSettings"><strong>DESCANSOS</strong><div class="p76-break-setting-pair"><label for="p76Break13">1.º y 3.º (seg.)</label><input type="number" id="p76Break13" min="0" max="3600" value="10"><button type="button" id="p76ApplyBreak13">Aplicar</button></div><span class="p76-break-slash">/</span><div class="p76-break-setting-pair"><label for="p76Break2">2.º (seg.)</label><input type="number" id="p76Break2" min="0" max="3600" value="15"><button type="button" id="p76ApplyBreak2">Aplicar</button></div><div class="p76-break-actions"><button type="button" id="p76BreakPause" style="background:#d79b13">Pausar</button><button type="button" id="p76BreakResume" style="background:#08bfa7">Continuar</button><button type="button" id="p76BreakStop" style="background:#7b1f37;color:white">Detener</button></div><span id="p76BreakStatus"></span></div></div><div class="p76-tabpanel" data-panel="1"><div class="p76-grid-two"><div class="p76-group"><div class="remoteCard scoreCard">
 <div class="v12-team-header" id="v12TeamHome">LOCAL · U13</div><div class="v5picker"><label for="v5HomePlayer">Jugadora</label><select id="v5HomePlayer"><option value="">Sin jugadora</option></select></div><h3 id="hTitle" style="display:none!important">LOCAL</h3>
 <div class="btns">
 <button class="btn minus" id="hm">−1</button>
@@ -3170,4 +3193,21 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #controls #p76Tabs button[data-tab].active:not(:disabled):not([aria-disabled="true"]):not(.p76-v55-disabled){
   background:#54ce7a!important;background-color:#54ce7a!important;
 }
+</style>
+<style id="p76-tiempos-layout">
+#controls #p76TimingSettings{min-width:0;margin:0;padding:10px;border:1px solid #52677b;border-radius:8px}
+#controls #p76TimingSettings legend{padding:0 5px;font-weight:800}
+#controls .p76-duration-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#controls .p76-duration-card{min-width:0;padding:7px;background:#0a1b2d;border:1px solid #364d62;border-radius:6px;font-size:12px}
+#controls .p76-duration-period{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:5px}
+#controls .p76-duration-field{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700}
+#controls .p76-duration-period .p76-duration-field{font-size:10px}
+#controls .p76-duration-value{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:center}
+#controls .p76-duration-value input{box-sizing:border-box;width:100%;min-width:0;min-height:34px;padding:4px;background:#071827;border:1px solid #52677b;border-radius:5px;color:#fff;font-size:14px}
+#controls .p76-duration-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:9px}
+#controls .p76-duration-actions button{min-height:34px;padding:5px 10px;background:#ff6500;border:1px solid #ff6500;border-radius:6px;color:#071321;font-weight:800}
+#controls #p76TimingStatus{margin:0;font-size:11px}
+#controls #p76TimingStatus:empty{display:none}
+#controls #p76V56ClockGroup .p76-clock-actions{margin-top:8px}
+#controls #p76V56ClockGroup #v10ResetClockPartido{background:#14283c!important;border-color:#52677b!important;color:#fff!important}
 </style>
