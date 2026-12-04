@@ -3469,3 +3469,70 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
 }
 </style>
+
+<style id="p76-landscape-panel-fit">
+@media (min-width: 600px) and (max-height: 420px) and (orientation: landscape) {
+  #controls .p76-tabpanel:is([data-panel="6"],[data-panel="7"],[data-panel="8"]).active {
+    box-sizing: border-box;
+    max-height: calc(100vh - 88px);
+    max-height: calc(100dvh - 88px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  #controls .p76-tabpanel:is([data-panel="6"],[data-panel="7"],[data-panel="8"]) > .p76-group {
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 6px !important;
+  }
+  #controls #p76Players .v6rosterleft { gap: 3px !important; }
+  #controls #p76Players .v6rosterleft .p76-grid-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  #controls #p76Players #p76PlayerStatus,
+  #controls #p76Players .p76-help { margin-block: 2px !important; }
+  #controls #p76Players .v6rosterright { align-self: start; }
+
+  #controls .p76-statistics .p76-stats-toolbar {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+  }
+  #controls .p76-statistics .p76-stats-toolbar > strong {
+    flex: 1 0 100% !important;
+    margin: 0 !important;
+    font-size: 11px !important;
+  }
+  #controls .p76-statistics .p76-stats-toolbar > :is(label, button) {
+    flex: 0 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+  #controls .p76-statistics > :is(#p76StatsStatus, .p76-help) {
+    margin: 4px 0 !important;
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+  }
+  #controls .p76-statistics .p76-stats-scroll {
+    max-height: calc(100vh - 205px);
+    max-height: max(56px, calc(100dvh - 205px));
+    overflow: auto;
+  }
+
+  #controls .p76-settings {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    align-items: center;
+  }
+  #controls .p76-settings h3 { grid-column: 1 / -1; margin: 0; }
+  #controls .p76-settings p { grid-column: 1; margin: 0 !important; }
+  #controls #p76LogoutSettings {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    width: auto !important;
+    white-space: nowrap;
+  }
+}
+</style>
