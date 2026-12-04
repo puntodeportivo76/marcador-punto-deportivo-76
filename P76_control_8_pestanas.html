@@ -3583,6 +3583,21 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script>
 
 <style id="p76-mobile-usable-area">
+@media (orientation: landscape) {
+  html:not(.p76OverlayMode) #controls {
+    height: var(--p76-visible-frame-height, auto);
+    box-sizing: border-box;
+    margin-block: 0 !important;
+  }
+  #controls #remotePanel > .p76-tabpanel.active {
+    box-sizing: border-box;
+    max-height: var(--p76-panel-visible-height, none);
+    min-height: 0 !important;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  #controls #remotePanel > .footer { display: none !important; }
+}
 @media (orientation: landscape) and (max-height: 480px), (orientation: landscape) and (pointer: coarse) {
   #controls #remotePanel > .p76-tabpanel.active {
     box-sizing: border-box;
@@ -3625,21 +3640,30 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 (() => {
   const remote = document.getElementById('remotePanel');
   const tabs = document.getElementById('p76Tabs');
-  if (!remote || !tabs) return;
+  const controls = document.getElementById('controls');
+  if (!controls || !remote || !tabs) return;
 
   const viewport = window.visualViewport;
   let frame = 0;
   function resizePanel() {
     frame = 0;
     const panel = remote.querySelector(':scope > .p76-tabpanel.active');
-    if (!panel || !panel.getClientRects().length) return;
+    if (!panel || !panel.getClientRects().length) {
+      controls.style.removeProperty('--p76-visible-frame-height');
+      remote.style.removeProperty('--p76-panel-visible-height');
+      return;
+    }
 
     const visibleBottom = viewport && viewport.scale === 1
       ? Math.min(window.innerHeight, viewport.offsetTop + viewport.height)
       : window.innerHeight;
-    const panelTop = panel.getBoundingClientRect().top + window.scrollY;
-    const height = Math.max(0, Math.floor(visibleBottom - panelTop - 10));
-    remote.style.setProperty('--p76-panel-visible-height', height + 'px');
+    const pageTop = window.scrollY;
+    const frameTop = controls.getBoundingClientRect().top + pageTop;
+    const panelTop = panel.getBoundingClientRect().top + pageTop;
+    controls.style.setProperty('--p76-visible-frame-height',
+      Math.max(0, Math.floor(visibleBottom - frameTop)) + 'px');
+    remote.style.setProperty('--p76-panel-visible-height',
+      Math.max(0, Math.floor(visibleBottom - panelTop - 8)) + 'px');
   }
   function schedule() {
     if (!frame) frame = requestAnimationFrame(resizePanel);
