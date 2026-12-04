@@ -3411,3 +3411,53 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
 }
 </style>
+
+<style id="p76-secondary-landscape">
+/* Reserve compact layouts for landscape; the portrait sections keep their own flow. */
+@media (min-width: 600px) and (max-height: 420px) and (orientation: landscape) {
+  #controls:has(.p76-tabpanel.active:not([data-panel="0"])) {
+    margin-block: 0 !important;
+    padding-block: 2px !important;
+  }
+  #controls:has(.p76-tabpanel.active:not([data-panel="0"])) #p76Tabs {
+    margin-block: 0 !important;
+    padding-block: 2px !important;
+  }
+  #controls:has(.p76-tabpanel.active:not([data-panel="0"])) #p76Tabs button {
+    min-height: 28px !important;
+  }
+  #controls:has(.p76-tabpanel.active:not([data-panel="0"])) .footer { display: none; }
+
+  #controls .p76-tabpanel:is([data-panel="1"],[data-panel="3"],[data-panel="6"],[data-panel="7"],[data-panel="8"]) {
+    min-height: 0 !important;
+  }
+  #controls .p76-tabpanel[data-panel="1"] .btns .btn { min-height: 32px !important; }
+  #controls .p76-tabpanel[data-panel="3"] .v10-teams { gap: 4px; }
+  #controls .p76-tabpanel[data-panel="3"] .v10-teamactions button { min-height: 30px; }
+  #controls #p76Players .v6rosterlayout { gap: 5px !important; }
+  #controls #p76Players .v7rosteractions { gap: 4px !important; }
+  #controls .p76-tabpanel[data-panel="7"] .p76-settings p { margin-block: 5px; }
+  #controls .p76-tabpanel[data-panel="8"] .p76-stats-scroll {
+    max-height: calc(100vh - 195px);
+    max-height: max(64px, calc(100dvh - 195px));
+    overflow: auto;
+  }
+}
+@media (min-width: 720px) and (max-height: 325px) and (orientation: landscape) {
+  #controls #p76PanelTiempos.active {
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) !important;
+  }
+  #controls #p76PanelTiempos .p76-duration-grid {
+    grid-template-columns: minmax(0, 1.55fr) repeat(3, minmax(0, 1fr));
+  }
+  #controls #p76PanelTiempos .p76-duration-value {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px;
+  }
+  #controls #p76PanelTiempos .p76-duration-card { overflow-wrap: anywhere; }
+  #controls #p76PanelTiempos #p76V56OverlayGroup .overlayRow {
+    min-height: 23px !important;
+    padding-block: 1px !important;
+  }
+}
+</style>
