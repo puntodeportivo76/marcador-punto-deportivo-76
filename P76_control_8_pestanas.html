@@ -3588,13 +3588,45 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       typeof document.documentElement.requestFullscreen !== 'function' ||
       typeof document.exitFullscreen !== 'function') return;
 
+  let wakeLock = null;
+  let requestingWakeLock = false;
+
+  async function syncWakeLock() {
+    if (!document.fullscreenElement || document.visibilityState !== 'visible') {
+      const previous = wakeLock;
+      wakeLock = null;
+      if (previous && !previous.released) await previous.release().catch(() => {});
+      return;
+    }
+    if (wakeLock || requestingWakeLock || !navigator.wakeLock) return;
+
+    requestingWakeLock = true;
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      if (!document.fullscreenElement || document.visibilityState !== 'visible') {
+        await lock.release();
+        return;
+      }
+      wakeLock = lock;
+      lock.addEventListener('release', () => {
+        if (wakeLock === lock) wakeLock = null;
+      }, {once:true});
+    } catch {
+      // El navegador puede denegar el bloqueo de suspensión.
+    } finally {
+      requestingWakeLock = false;
+    }
+  }
+
   function syncFullscreen() {
     const active = Boolean(document.fullscreenElement);
     button.textContent = active ? 'Salir de pantalla completa' : 'Pantalla completa';
     button.setAttribute('aria-pressed', String(active));
+    void syncWakeLock();
   }
   button.hidden = false;
   document.addEventListener('fullscreenchange', syncFullscreen);
+  document.addEventListener('visibilitychange', syncWakeLock);
   button.addEventListener('click', async () => {
     status.textContent = '';
     try {
@@ -3762,5 +3794,58 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   #controls #p76PanelTiempos .p76-duration-actions { margin-top: 2px; }
   #controls #p76PanelTiempos .p76-duration-actions button { min-height: 24px; }
   #controls #p76V56ClockGroup .p76-clock-actions { margin-top: 2px; }
+}
+</style>
+
+<style id="p76-match-and-timing-polish">
+#controls #p76TimingSettings {
+  background: #081a2a;
+  border-color: #385972;
+}
+#controls #p76TimingSettings legend { color: #fff; }
+#controls #p76TimingSettings .p76-duration-card {
+  background: #10273b;
+  border-color: #43657e;
+  box-shadow: inset 3px 0 #4c9cc2;
+  padding-inline-start: 8px;
+}
+#controls #p76TimingSettings .p76-duration-card:first-child { box-shadow: inset 3px 0 #ff6500; }
+#controls #p76TimingSettings .p76-duration-card:last-child { box-shadow: inset 3px 0 #b298f0; }
+#controls #p76TimingSettings .p76-duration-value input {
+  font-variant-numeric: tabular-nums;
+  border-color: #597b95;
+}
+#controls #p76TimingSettings .p76-duration-value > span { color: #d2e5f3; }
+#controls #p76TimingSettings #p76V60ConfigMessage { color: #d2e5f3; }
+@media (orientation: landscape) and (max-height: 420px) {
+  #controls .p76-tabpanel[data-panel="0"] > .p76-group {
+    height: auto !important;
+    min-height: 0 !important;
+    grid-template-rows: auto !important;
+    margin-block: 0 !important;
+    padding-block: 3px !important;
+  }
+  #controls #p76PartidoControlsColumn,
+  #controls #p76ShotSectionV52,
+  #controls #p76PartidoPreview {
+    box-sizing: border-box;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  #controls #p76PartidoPreview #p76LargeMiniPartido {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  #controls #p76PartidoControlsColumn { gap: 3px !important; }
+  #controls #p76PartidoControlsColumn .p76-v50-section { gap: 3px !important; padding-block: 3px !important; }
+  #controls #p76PartidoControlsColumn .p76-v50-main :is(#p76StartMatch,#p76PauseAll,#p76EndMatch,#v10NextPartido),
+  #controls #p76PartidoControlsColumn #p76Possession {
+    height: 26px !important;
+    min-height: 26px !important;
+    max-height: 26px !important;
+    margin-block: 0 !important;
+  }
 }
 </style>
