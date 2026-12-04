@@ -1581,14 +1581,47 @@ $('p76SaveRoster').onclick=async()=>{
 $('p76Export').onclick=()=>{const csv='equipo,categoria,numero,nombre\n'+players.map(p=>[teamName,category,p.number,p.name].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='P76_plantilla_jugadores.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 function csvRows(str){const rows=[],re=/((?:"(?:[^"]|"")*"|[^,\r\n]*))(,|\r?\n|$)/g;let row=[];for(const m of str.replace(/^\ufeff/,'').matchAll(re)){let v=m[1];if(v.startsWith('"'))v=v.slice(1,-1).replace(/""/g,'"');row.push(v.trim());if(m[2]!==','){if(row.some(Boolean))rows.push(row);row=[];}if(m[2]==='')break;}return rows}
 $('p76Import').onchange=async e=>{if(locked||!user)return;try{const rows=csvRows(await e.target.files[0].text());const header=rows.shift().map(x=>x.toLowerCase());const ix=k=>header.indexOf(k);if(ix('nombre')<0||ix('numero')<0)throw Error('Se requieren columnas numero y nombre');const imported=rows.filter(r=>ix('equipo')<0||!r[ix('equipo')]||r[ix('equipo')].toLowerCase()===teamName.toLowerCase()).filter(r=>ix('categoria')<0||!r[ix('categoria')]||r[ix('categoria')].toLowerCase()===category.toLowerCase()).map(r=>({id:'p'+crypto.randomUUID().replaceAll('-','').slice(0,16),number:r[ix('numero')],name:r[ix('nombre')]}));if(imported.length>12)throw Error('Máximo 12 jugadores para la nómina');players=imported;render();status('Importados '+imported.length+' jugadores. Pulsa Guardar nómina para enviarlos a Firebase.')}catch(err){status('Error CSV: '+err.message)}e.target.value=''};
+const matchDialog=document.createElement('dialog');
+matchDialog.id='p76MatchDialog';
+matchDialog.setAttribute('aria-labelledby','p76MatchDialogTitle');
+matchDialog.setAttribute('aria-describedby','p76MatchDialogDetail');
+matchDialog.innerHTML='<form method="dialog"><h2 id="p76MatchDialogTitle"></h2><p id="p76MatchDialogDetail"></p><div class="p76-dialog-actions"><button value="cancel" autofocus>Cancelar</button><button id="p76MatchDialogConfirm" value="confirm"></button></div></form>';
+$('remotePanel').append(matchDialog);
+
+const matchNotice=document.createElement('div');
+matchNotice.id='p76MatchNotice';
+matchNotice.setAttribute('role','status');
+matchNotice.setAttribute('aria-live','polite');
+$('remotePanel').append(matchNotice);
+let matchNoticeTimer;
+function showMatchNotice(message,error=false){
+ clearTimeout(matchNoticeTimer);
+ matchNotice.textContent=message;
+ matchNotice.classList.toggle('p76-match-error',error);
+ if(!error)matchNoticeTimer=setTimeout(()=>{matchNotice.textContent='';},3500);
+}
+function confirmMatch(title,action,detail=''){
+ if(matchDialog.open)return Promise.resolve(false);
+ $('p76MatchDialogTitle').textContent=title;
+ $('p76MatchDialogDetail').textContent=detail;
+ $('p76MatchDialogConfirm').textContent=action;
+ matchDialog.returnValue='';
+ matchDialog.showModal();
+ return new Promise(resolve=>{
+  matchDialog.addEventListener('close',()=>resolve(matchDialog.returnValue==='confirm'),{once:true});
+ });
+}
+
+let matchActionBusy=false;
 $('p76StartMatch').onclick=async()=>{
  // v85: capturar la duración configurada antes de iniciar el encuentro.
  const p76ConfiguredSeconds=(()=>{const m=Number(document.getElementById('v10Minutes')?.value),sec=Number(document.getElementById('v10Seconds')?.value);return Number.isInteger(m)&&m>=0&&m<=99&&Number.isInteger(sec)&&sec>=0&&sec<=59&&(m*60+sec)>0?m*60+sec:600})();
- if(!user)return;
+ if(!user||matchActionBusy)return;
+ matchActionBusy=true;
  try{
   const existingSnap=await get(ref(db,'p76Jugadores/partidoActual'));
   const existing=existingSnap.val()||{};
-  if(existing.started){alert('Ya existe un partido iniciado.');return}
+  if(existing.started){showMatchNotice('Ya hay un partido activo.',true);return}
   const preparationId=existing.id||'preparacion';
   const homeTeam=game.homeName||'LOCAL',awayTeam=game.awayName||'VISITA';
   const currentCategory=$('p76Category').value.trim()||'U13';
@@ -1605,10 +1638,12 @@ $('p76StartMatch').onclick=async()=>{
    return {team:name,category:currentCategory,players:[],source:'sin_nomina'};
   };
   const h=await loadTeam('home',homeTeam),a=await loadTeam('away',awayTeam);
-  const included=[h.players.length?'LOCAL':null,a.players.length?'VISITA':null].filter(Boolean);
   const missing=[!h.players.length?'LOCAL':null,!a.players.length?'VISITA':null].filter(Boolean);
-  const notice=missing.length?`\nATENCIÓN: Sin jugadoras cargadas: ${missing.join(' y ')}. Se bloqueará la edición. Recomendamos CANCELAR y recuperar las nóminas primero.`:'';
-  if(!confirm('¿Iniciar partido?'+notice))return;
+  const notice=missing.length?'Sin nómina: '+missing.join(' y ')+'.':'';
+  if(!await confirmMatch('¿Iniciar partido?','Iniciar',notice)||!user)return;
+  if((await get(ref(db,'p76Jugadores/partidoActual'))).val()?.started){
+   showMatchNotice('Ya hay un partido activo.',true);return;
+  }
   const id='partido_'+Date.now();
   const updates={
    'p76Jugadores/partidoActual':{id,started:true,createdAt:Date.now(),category:currentCategory,homeTeam,awayTeam},
@@ -1631,15 +1666,22 @@ $('p76StartMatch').onclick=async()=>{
   };
   Object.entries(initialGame).forEach(([key,value])=>{updates[`marcador/${key}`]=value});
   await update(ref(db),updates);
-  await refresh();
-  alert('Partido iniciado. Edición bloqueada para LOCAL y VISITA.'+(included.length?' Jugadores disponibles: '+included.join(' y ')+'.':' Sin jugadores individuales cargados.'));
- }catch(e){alert('No se pudo iniciar: '+e.message)}
+  showMatchNotice('Partido iniciado.');
+  await refresh().catch(console.warn);
+ }catch(error){console.error(error);showMatchNotice('No se pudo iniciar el partido.',true);}
+ finally{matchActionBusy=false;}
 };
 $('p76EndMatch').onclick=async()=>{
- if(!user||!confirm('¿Finalizar el registro del partido?'))return;
+ if(!user||matchActionBusy)return;
+ matchActionBusy=true;
  try{
   const current=(await get(ref(db,'p76Jugadores/partidoActual'))).val()||{};
-  if(!current.started||!current.id){alert('No hay un partido activo para finalizar.');return}
+  if(!current.started||!current.id){showMatchNotice('No hay un partido activo.',true);return}
+  const score=(await get(ref(db,'marcador'))).val()||{};
+  const result=(score.homeScore??0)+' – '+(score.awayScore??0);
+  if(!await confirmMatch('¿Finalizar partido?','Finalizar',result)||!user)return;
+  const latest=(await get(ref(db,'p76Jugadores/partidoActual'))).val();
+  if(!latest?.started||latest.id!==current.id){showMatchNotice('El partido activo cambió.',true);return}
   const endedAt=Date.now();
   await update(ref(db),{
    'p76Jugadores/ultimoPartidoFinalizado':{...current,started:false,endedAt},
@@ -1647,9 +1689,11 @@ $('p76EndMatch').onclick=async()=>{
    'marcador':{...((await get(ref(db,'marcador'))).val()||{}),homeScore:0,awayScore:0,homeFouls:0,awayFouls:0,homeTimeouts:0,awayTimeouts:0,homeLogo:'',awayLogo:'',homeName:'',awayName:'',possession:'none',q:1,clockSeconds:600,clockRunning:false,clockEndAt:null,shotClockSeconds:24,shotClockRunning:false,shotClockEndAt:null,shotClockSide:'none',shotClockResumeOnMainStart:false,shotClockExpiredSide:null,shotClockExpiredUntil:null,periodExpiredUntil:null,breakActive:false,breakEndAt:null,timeoutEndAt:null,p76ClearedAfterFinish:true},
    'teamIntroOverlay/homeName':'', 'teamIntroOverlay/awayName':'', 'teamIntroOverlay/homeLogo':'', 'teamIntroOverlay/awayLogo':''
   });
-  await refresh();await p76UpdateDownloadState();
-  alert('Partido finalizado. El registro se conserva y puedes descargarlo desde Estadísticas.');
- }catch(e){alert('No se pudo finalizar: '+e.message)}
+  showMatchNotice('Partido finalizado.');
+  await refresh().catch(console.warn);
+  await p76UpdateDownloadState().catch(console.warn);
+ }catch(error){console.error(error);showMatchNotice('No se pudo finalizar el partido.',true);}
+ finally{matchActionBusy=false;}
 };
 // P76 v55: bloqueo de controles de partido y faltas/puntos mientras no hay partido activo.
 // El estado proviene de la misma ruta Firebase utilizada por Iniciar/Finalizar partido.
@@ -3848,4 +3892,29 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     margin-block: 0 !important;
   }
 }
+</style>
+
+<style id="p76-match-messages">
+#p76MatchDialog {
+ width: min(340px, calc(100% - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box;
+ padding: 14px; border: 2px solid #ff6500; border-radius: 10px;
+ background: #071827; color: #fff;
+}
+#p76MatchDialog::backdrop { background: rgb(0 0 0 / 65%); }
+#p76MatchDialog h2 { margin: 0 0 8px; font-size: 17px; }
+#p76MatchDialog p { margin: 0 0 9px; font-size: 14px; }
+#p76MatchDialog p:empty, #p76MatchNotice:empty { display: none; }
+#p76MatchDialog .p76-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+#p76MatchDialog button {
+ min-height: 34px; padding: 4px 10px; border: 1px solid #52677b;
+ border-radius: 6px; background: #14283c; color: #fff; font-weight: 700;
+}
+#p76MatchDialog #p76MatchDialogConfirm { background: #ff6500; color: #071321; }
+#p76MatchNotice {
+ position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+ z-index: 1200; max-width: calc(100% - 24px); box-sizing: border-box; padding: 6px 12px;
+ border: 1px solid #72bf92; border-radius: 6px; background: #113824; color: #fff;
+ pointer-events: none; font-size: 12px;
+}
+#p76MatchNotice.p76-match-error { background: #561a28; border-color: #ef8596; }
 </style>
