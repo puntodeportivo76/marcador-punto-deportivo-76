@@ -3335,3 +3335,79 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
 }
 </style>
+
+<style id="p76-partido-mobile-viewport">
+/* El marcador y los dos bloques de operación comparten la misma cuadrícula. */
+@media (orientation: portrait) and (max-width: 599px) {
+  #controls .p76-tabpanel[data-panel="0"] > .p76-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-rows: auto auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  #controls #p76PartidoPreview {
+    grid-column: 1 / -1 !important;
+    grid-row: 1 !important;
+    height: 205px !important;
+    min-height: 205px !important;
+    max-height: none !important;
+  }
+  #controls #p76PartidoControlsColumn,
+  #controls #p76ShotSectionV52 {
+    grid-row: 2 !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  #controls #p76PartidoControlsColumn { grid-column: 1 !important; display: flex !important; }
+  #controls #p76ShotSectionV52 { grid-column: 2 !important; }
+}
+@media (orientation: landscape) and (max-height: 359px) {
+  #controls:has(.p76-tabpanel[data-panel="0"].active) {
+    margin-block: 0 !important;
+    padding-block: 2px !important;
+  }
+  #controls:has(.p76-tabpanel[data-panel="0"].active) .footer { display: none; }
+  #controls:has(.p76-tabpanel[data-panel="0"].active) #p76Tabs { padding-block: 2px !important; }
+  #controls:has(.p76-tabpanel[data-panel="0"].active) #p76Tabs button { min-height: 26px !important; }
+  #controls .p76-tabpanel[data-panel="0"] > .p76-group {
+    grid-template-columns: minmax(100px, 120px) minmax(94px, 110px) minmax(0, 1fr) !important;
+    grid-template-rows: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  #controls #p76PartidoControlsColumn,
+  #controls #p76ShotSectionV52,
+  #controls #p76PartidoPreview {
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  #controls #p76PartidoControlsColumn .p76-v50-main,
+  #controls #p76ShotSectionV52 { gap: 3px !important; padding-block: 3px !important; }
+  #controls #p76PartidoControlsColumn .p76-v50-main :is(#p76StartMatch,#p76PauseAll,#p76EndMatch,#v10NextPartido),
+  #controls #p76PartidoControlsColumn #p76Possession,
+  #controls #p76ShotSectionV52 #p76ShotSwitch {
+    height: 28px !important;
+    min-height: 28px !important;
+    max-height: 28px !important;
+  }
+  #controls #p76ShotSectionV52 :is(#p76Shot24,#p76Shot14) {
+    height: 44px !important;
+    min-height: 44px !important;
+    max-height: 44px !important;
+  }
+}
+@media (orientation: portrait) and (max-width: 599px), (orientation: landscape) and (max-height: 359px) {
+  #controls #p76PartidoPreview #p76LargeMiniPartido {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+}
+</style>
