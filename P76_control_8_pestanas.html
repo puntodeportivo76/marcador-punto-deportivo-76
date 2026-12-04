@@ -1166,7 +1166,7 @@ html.p76OverlayMode #p76TimingBreakDisplay:not([hidden]){position:fixed;inset:0;
 </div>
 </section>
 <section id="controls">
-<div class="head">CONTROL REMOTO • PUNTO DEPORTIVO 76</div>
+<div class="head p76-control-heading"><span>CONTROL REMOTO • PUNTO DEPORTIVO 76</span><button id="p76Fullscreen" type="button" aria-pressed="false" hidden>Pantalla completa</button></div>
 <div class="remoteSection" id="authPanel" style="display:none">
 <div class="sectionTitle">ACCESO SEGURO AL CONTROL</div>
 <p style="margin:8px 0;color:#fff">Inicia sesión con la cuenta autorizada para modificar el marcador.</p>
@@ -1179,7 +1179,7 @@ html.p76OverlayMode #p76TimingBreakDisplay:not([hidden]){position:fixed;inset:0;
 <div id="remotePanel" style="display:none"><section id="p76RotateNotice" aria-labelledby="p76RotateTitle">
   <h2 id="p76RotateTitle">Gira el teléfono a horizontal</h2>
   <p>El control remoto aparecerá al girar el dispositivo.</p>
-</section><div aria-live="polite" class="p76-connection" id="p76Connection"><span class="p76-dot"></span><span>Conectado · Control habilitado</span><button id="p76Fullscreen" type="button" aria-pressed="false" hidden>Pantalla completa</button><span id="p76FullscreenStatus" role="status"></span></div><nav class="p76-tabs" id="p76Tabs"><button class="p76-tab active" data-tab="0" type="button">Partido</button><button class="p76-tab" data-tab="1" type="button">Faltas / puntos</button><button class="p76-tab" data-tab="3" type="button">Equipos</button><button class="p76-tab" data-tab="4" type="button">Pantalla</button><button class="p76-tab" data-tab="6" type="button">Jugadores</button><button class="p76-tab" data-tab="8" type="button">Estadísticas</button><button class="p76-tab" data-tab="7" type="button">⚙ Config.</button></nav><div class="p76-tabpanel active" data-panel="0"><div class="p76-group"><div class="v5action"><b>INICIO Y CIERRE</b><div class="v5row"><button class="p76-extra-btn" id="p76StartMatch">Iniciar partido</button><button class="p76-extra-btn" id="p76EndMatch">Finalizar partido</button></div><button class="p76-extra-btn" id="p76PauseAll" type="button" aria-pressed="false">⏸ PAUSAR TODO</button></div><div class="v5action"><b>POSESIÓN</b><div class="v5row"><button class="p76-extra-btn" id="p76Possession">Cambiar posesión</button></div></div><div class="v5action"><b>24 / 14 SEGUNDOS</b><div class="v5row"><button class="p76-extra-btn" id="p76Shot24">24 segundos</button><button class="p76-extra-btn" id="p76Shot14">14 segundos</button><button class="p76-extra-btn" id="p76ShotSwitch" type="button">CAMBIAR</button></div></div><p class="p76-help">CAMBIAR pasa al otro equipo y reinicia 24 s sin detener el reloj del período. 24 cambia de equipo y prepara 24 s; 14 conserva el equipo y continúa descontando si el reloj estaba en marcha.</p></div><section class="v11-partido-clock">
+</section><div aria-live="polite" class="p76-connection" id="p76Connection"><span class="p76-dot"></span><span>Conectado · Control habilitado</span><span id="p76FullscreenStatus" role="status"></span></div><nav class="p76-tabs" id="p76Tabs"><button class="p76-tab active" data-tab="0" type="button">Partido</button><button class="p76-tab" data-tab="1" type="button">Faltas / puntos</button><button class="p76-tab" data-tab="3" type="button">Equipos</button><button class="p76-tab" data-tab="4" type="button">Pantalla</button><button class="p76-tab" data-tab="6" type="button">Jugadores</button><button class="p76-tab" data-tab="8" type="button">Estadísticas</button><button class="p76-tab" data-tab="7" type="button">⚙ Config.</button></nav><div class="p76-tabpanel active" data-panel="0"><div class="p76-group"><div class="v5action"><b>INICIO Y CIERRE</b><div class="v5row"><button class="p76-extra-btn" id="p76StartMatch">Iniciar partido</button><button class="p76-extra-btn" id="p76EndMatch">Finalizar partido</button></div><button class="p76-extra-btn" id="p76PauseAll" type="button" aria-pressed="false">⏸ PAUSAR TODO</button></div><div class="v5action"><b>POSESIÓN</b><div class="v5row"><button class="p76-extra-btn" id="p76Possession">Cambiar posesión</button></div></div><div class="v5action"><b>24 / 14 SEGUNDOS</b><div class="v5row"><button class="p76-extra-btn" id="p76Shot24">24 segundos</button><button class="p76-extra-btn" id="p76Shot14">14 segundos</button><button class="p76-extra-btn" id="p76ShotSwitch" type="button">CAMBIAR</button></div></div><p class="p76-help">CAMBIAR pasa al otro equipo y reinicia 24 s sin detener el reloj del período. 24 cambia de equipo y prepara 24 s; 14 conserva el equipo y continúa descontando si el reloj estaba en marcha.</p></div><section class="v11-partido-clock">
 <div class="v10-clock v11-clock-partido">
  <fieldset id="p76TimingSettings">
   <legend>Duraciones del partido</legend>
@@ -3066,7 +3066,13 @@ function applyLock(){
    el.classList.toggle('p76-v55-disabled',blocked);
  });
  let msg=$('p76V60ConfigMessage');
- if(!msg){msg=document.createElement('div');msg.id='p76V60ConfigMessage';group.prepend(msg)}
+ if(!msg){
+   msg=document.createElement('div');
+   msg.id='p76V60ConfigMessage';
+   const legend=group.querySelector('#p76TimingSettings > legend');
+   if(legend)legend.insertAdjacentElement('afterend',msg);
+   else group.prepend(msg);
+ }
  msg.textContent=!hasSnapshot?'Estado del partido no disponible.':started?'🔒 Configuración bloqueada: partido en curso.':'Configuración disponible antes de iniciar el partido.';
 }
 // Impide que una pulsación alcance controladores previos mientras está bloqueado.
@@ -3541,20 +3547,38 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </style>
 
 <style id="p76-fullscreen-style">
-#p76Connection #p76Fullscreen:not([hidden]) {
-  margin-inline-start: auto;
-  min-height: 26px;
+#controls .p76-control-heading #p76Fullscreen:not([hidden]) {
+  justify-self: end;
+  min-height: 24px;
   padding: 2px 7px;
   border: 1px solid #52677b;
   border-radius: 5px;
-  background: #14283c;
+  background: #084b80;
   color: #fff;
   font: inherit;
   white-space: normal;
 }
 #p76FullscreenStatus:empty { display: none; }
 #p76FullscreenStatus { color: #ffc17b; }
-#p76Connection:has(#p76Fullscreen:not([hidden])) { flex-wrap: wrap; }
+#controls .p76-control-heading {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,auto) minmax(0,1fr);
+  align-items: center;
+  gap: 5px;
+  padding-block: 2px;
+}
+#controls .p76-control-heading > span { grid-column: 2; }
+#controls .p76-control-heading #p76Fullscreen {
+  grid-column: 3;
+  border-color: #93d6ff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+#controls .p76-control-heading #p76Fullscreen[aria-pressed="true"] { background: #063656; }
+@media (orientation: portrait) {
+  #controls .p76-control-heading #p76Fullscreen { display: none !important; }
+}
 </style>
 <script id="p76-fullscreen-script">
 (() => {
@@ -3674,8 +3698,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   window.addEventListener('resize', schedule);
   viewport?.addEventListener('resize', schedule);
   viewport?.addEventListener('scroll', schedule);
-  document.addEventListener('fullscreenchange', schedule);
-  tabs.addEventListener('click', schedule);
+  function showPanelTop() {
+    const panel = remote.querySelector(':scope > .p76-tabpanel.active');
+    if (panel) panel.scrollTop = 0;
+    schedule();
+  }
+  document.addEventListener('fullscreenchange', showPanelTop);
+  tabs.addEventListener('click', showPanelTop);
   if (typeof ResizeObserver !== 'undefined') {
     const observer = new ResizeObserver(schedule);
     observer.observe(tabs);
@@ -3698,5 +3727,20 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
   #controls #p76RotateNotice h2 { margin: 0 0 6px; font-size: 18px; }
   #controls #p76RotateNotice p { margin: 0; font-size: 13px; }
+}
+</style>
+
+<style id="p76-panel-edges">
+@media (orientation: landscape) and (max-height: 480px), (orientation: landscape) and (pointer: coarse) {
+  #controls #remotePanel > .p76-tabpanel:is([data-panel="0"],[data-panel="1"],[data-panel="9"]).active {
+    margin-block: 0 !important;
+    padding-block: 3px 0 !important;
+    scroll-padding-top: 3px;
+    overflow-anchor: none;
+  }
+  #controls #p76PanelTiempos #p76V60ConfigMessage { margin: 0 0 4px; }
+  #controls .p76-tabpanel[data-panel="1"] .p76-group { padding: 4px !important; margin: 0 !important; }
+  #controls .p76-tabpanel[data-panel="1"] .remoteCard { padding: 4px !important; }
+  #controls .p76-tabpanel[data-panel="1"] .btns .btn { min-height: 28px !important; }
 }
 </style>
