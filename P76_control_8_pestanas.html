@@ -3581,3 +3581,79 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   syncFullscreen();
 })();
 </script>
+
+<style id="p76-mobile-usable-area">
+@media (orientation: landscape) and (max-height: 480px), (orientation: landscape) and (pointer: coarse) {
+  #controls #remotePanel > .p76-tabpanel.active {
+    box-sizing: border-box;
+    max-height: var(--p76-panel-visible-height, max(0px, calc(100dvh - 88px)));
+    min-height: 0 !important;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  #controls #remotePanel > .footer { display: none !important; }
+  #controls .p76-tabpanel[data-panel="8"] .p76-statistics {
+    box-sizing: border-box;
+    display: flex !important;
+    flex-direction: column;
+    max-height: var(--p76-panel-visible-height, max(0px, calc(100dvh - 88px)));
+    min-height: 0 !important;
+    margin: 0 !important;
+  }
+  #controls .p76-statistics .p76-stats-toolbar {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 4px !important;
+    flex: 0 0 auto;
+  }
+  #controls .p76-statistics .p76-stats-toolbar > strong { flex: 1 1 125px !important; }
+  #controls .p76-statistics > :is(#p76StatsStatus, .p76-help) { flex: 0 0 auto; }
+  #controls .p76-statistics .p76-stats-scroll {
+    flex: 0 1 auto;
+    min-height: 44px;
+    max-height: none;
+    overflow: auto;
+  }
+  #controls #p76Players .v6rosterleft { gap: 3px !important; }
+  #controls #p76Players .v6rosterleft .p76-grid-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+</style>
+<script id="p76-mobile-visible-viewport">
+(() => {
+  const remote = document.getElementById('remotePanel');
+  const tabs = document.getElementById('p76Tabs');
+  if (!remote || !tabs) return;
+
+  const viewport = window.visualViewport;
+  let frame = 0;
+  function resizePanel() {
+    frame = 0;
+    const panel = remote.querySelector(':scope > .p76-tabpanel.active');
+    if (!panel || !panel.getClientRects().length) return;
+
+    const visibleBottom = viewport && viewport.scale === 1
+      ? Math.min(window.innerHeight, viewport.offsetTop + viewport.height)
+      : window.innerHeight;
+    const panelTop = panel.getBoundingClientRect().top + window.scrollY;
+    const height = Math.max(0, Math.floor(visibleBottom - panelTop - 10));
+    remote.style.setProperty('--p76-panel-visible-height', height + 'px');
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(resizePanel);
+  }
+  window.addEventListener('resize', schedule);
+  viewport?.addEventListener('resize', schedule);
+  viewport?.addEventListener('scroll', schedule);
+  document.addEventListener('fullscreenchange', schedule);
+  tabs.addEventListener('click', schedule);
+  if (typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(schedule);
+    observer.observe(tabs);
+    observer.observe(document.getElementById('p76Connection'));
+  }
+  schedule();
+})();
+</script>
