@@ -3744,3 +3744,23 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   #controls .p76-tabpanel[data-panel="1"] .btns .btn { min-height: 28px !important; }
 }
 </style>
+
+<style id="p76-extra-short-landscape">
+@media (min-width: 600px) and (orientation: landscape) and (max-height: 325px) {
+  #controls #p76PartidoControlsColumn { gap: 3px !important; }
+  #controls #p76PartidoControlsColumn .p76-v50-section { padding: 2px !important; gap: 2px !important; }
+  #controls #p76PartidoControlsColumn .p76-v50-main :is(#p76StartMatch,#p76PauseAll,#p76EndMatch,#v10NextPartido),
+  #controls #p76PartidoControlsColumn #p76Possession {
+    height: 24px !important;
+    min-height: 24px !important;
+    max-height: 24px !important;
+  }
+  #controls #p76PartidoControlsColumn #p76PauseAll { margin-block: 0 !important; }
+  #controls #p76PanelTiempos #p76TimingSettings { padding-block: 2px; }
+  #controls #p76PanelTiempos #p76V60ConfigMessage { margin-block: 0 2px; padding-block: 0; }
+  #controls #p76PanelTiempos .p76-duration-value input { min-height: 24px; }
+  #controls #p76PanelTiempos .p76-duration-actions { margin-top: 2px; }
+  #controls #p76PanelTiempos .p76-duration-actions button { min-height: 24px; }
+  #controls #p76V56ClockGroup .p76-clock-actions { margin-top: 2px; }
+}
+</style>
