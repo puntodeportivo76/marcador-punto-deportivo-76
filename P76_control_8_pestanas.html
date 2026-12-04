@@ -3251,3 +3251,87 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   #controls #p76PanelTiempos #p76V56OverlayGroup .v12-ads-link { padding-block: 3px !important; }
 }
 </style>
+
+<style id="p76-control-responsive">
+/* Cada pestaña conserva sus grupos y su orden al pasar de columnas a filas. */
+#controls #p76Tabs {
+  display: grid !important;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+}
+#controls #p76Tabs button[data-tab="0"] { order: 0 !important; }
+#controls #p76Tabs button[data-tab="1"] { order: 1 !important; }
+#controls #p76Tabs button[data-tab="9"] { order: 2 !important; }
+#controls #p76Tabs button[data-tab="3"] { order: 3 !important; }
+#controls #p76Tabs button[data-tab="6"] { order: 4 !important; }
+#controls #p76Tabs button[data-tab="8"] { order: 5 !important; }
+#controls #p76Tabs button[data-tab="7"] { order: 6 !important; }
+#controls #p76Tabs button { min-width: 0 !important; overflow-wrap: anywhere !important; }
+#controls .p76-tabpanel,
+#controls .p76-tabpanel > *,
+#controls .v10-teams > *,
+#controls .v6rosterlayout > * { min-width: 0; max-width: 100%; }
+#controls .p76-stats-toolbar,
+#controls .v10-teamactions,
+#controls .p76-settings {
+  min-width: 0;
+  max-width: 100%;
+}
+#controls .p76-stats-toolbar,
+#controls .v10-teamactions { flex-wrap: wrap !important; }
+#controls .p76-stats-scroll { max-width: 100%; overflow-x: auto; }
+#controls .p76-settings p,
+#controls #v10TeamStatus { overflow-wrap: anywhere; }
+#controls .v10-teams select,
+#controls .v6rosterlayout select { min-width: 0; max-width: 100%; }
+
+@media (min-width: 600px) {
+  #controls .v10-teams { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #controls #p76Players .v6rosterlayout {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 7fr) !important;
+  }
+}
+
+@media (max-width: 599px) {
+  #controls #p76Tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+  }
+  #controls #p76Tabs button { min-height: 32px !important; padding-inline: 3px !important; }
+  #controls .p76-tabpanel[data-panel="0"] > .p76-group {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto !important;
+  }
+  #controls #p76PartidoControlsColumn,
+  #controls #p76PartidoPreview { grid-column: 1 !important; grid-row: auto !important; }
+  #controls #p76PartidoControlsColumn {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  #controls #p76PartidoControlsColumn .p76-v50-main { grid-column: 1 / -1; }
+  #controls .p76-tabpanel[data-panel="1"] .p76-grid-two,
+  #controls .p76-tabpanel[data-panel="3"] .v10-teams,
+  #controls #p76Players .v6rosterlayout,
+  #controls #p76PanelTiempos.active {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #controls #p76Players .v7rosteractions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  #controls #p76Players .v7rosteractions > * {
+    min-width: 0;
+    white-space: normal;
+  }
+  #controls .p76-stats-toolbar {
+    display: flex !important;
+    gap: 5px !important;
+  }
+  #controls .p76-stats-toolbar > strong { flex: 1 0 100%; }
+}
+
+@media (min-width: 1000px) and (min-height: 421px) {
+  #controls .p76-tabpanel { margin-inline: auto; }
+  #controls #p76PanelTiempos.active {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) !important;
+  }
+}
+</style>
