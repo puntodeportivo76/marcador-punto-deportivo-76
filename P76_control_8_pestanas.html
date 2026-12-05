@@ -3767,11 +3767,15 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     remote.style.setProperty('--p76-panel-visible-height',
       Math.max(0, Math.floor(visibleBottom - panelTop - 8)) + 'px');
     if (panel.dataset.panel === '0') {
-      const { paddingBottom, borderBottomWidth } = getComputedStyle(controls);
-      const bottomInset = parseFloat(paddingBottom) + parseFloat(borderBottomWidth);
-      const tabsBottom = tabs.getBoundingClientRect().bottom;
-      const availableHeight = Math.floor(visibleBottom - Math.max(panelTop, tabsBottom) - bottomInset);
-      remote.style.setProperty('--p76-match-panel-height', Math.max(0, availableHeight) + 'px');
+      const group = panel.querySelector(':scope > .p76-group');
+      if (group) {
+        const { paddingBottom, borderBottomWidth } = getComputedStyle(controls);
+        const bottomInset = parseFloat(paddingBottom) + parseFloat(borderBottomWidth);
+        const frameBottom = controls.getBoundingClientRect().bottom;
+        const groupTop = group.getBoundingClientRect().top;
+        const groupHeight = Math.floor(frameBottom - groupTop - bottomInset - 3);
+        remote.style.setProperty('--p76-match-group-height', Math.max(0, groupHeight) + 'px');
+      }
     }
   }
   function schedule() {
@@ -3790,6 +3794,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   tabs.addEventListener('click', showPanelTop);
   if (typeof ResizeObserver !== 'undefined') {
     const observer = new ResizeObserver(schedule);
+    observer.observe(controls);
     observer.observe(tabs);
     observer.observe(document.getElementById('p76Connection'));
   }
@@ -3871,7 +3876,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 @media (orientation: landscape) and (max-height: 420px),
        (orientation: landscape) and (display-mode: fullscreen) {
   #controls .p76-tabpanel[data-panel="0"] > .p76-group {
-    height: max(210px, calc(var(--p76-match-panel-height, 220px) - 6px)) !important;
+    height: max(210px, var(--p76-match-group-height, calc(100dvh - 104px))) !important;
     grid-template-rows: minmax(min-content, 1fr) !important;
     box-sizing: border-box;
     min-height: 210px !important;
@@ -3879,9 +3884,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     padding-block: 3px !important;
   }
   #controls #remotePanel > .p76-tabpanel[data-panel="0"].active {
-    max-height: max(1px, var(--p76-match-panel-height, 220px));
+    max-height: none;
     padding-block: 3px !important;
-    overflow-x: hidden;
+    overflow: visible;
   }
   #controls #p76PartidoControlsColumn,
   #controls #p76ShotSectionV52,
@@ -3905,6 +3910,15 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     min-height: 26px !important;
     max-height: 26px !important;
     margin-block: 0 !important;
+  }
+}
+</style>
+
+<style id="p76-match-short-viewport">
+@media (orientation: landscape) and (max-height: 315px) {
+  #controls #remotePanel > .p76-tabpanel[data-panel="0"].active {
+    max-height: var(--p76-panel-visible-height, calc(100dvh - 88px));
+    overflow: auto;
   }
 }
 </style>
