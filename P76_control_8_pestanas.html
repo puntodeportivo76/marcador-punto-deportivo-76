@@ -3760,9 +3760,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const visibleBottom = viewport && viewport.scale === 1
       ? Math.min(window.innerHeight, viewport.offsetTop + viewport.height)
       : window.innerHeight;
-    const pageTop = window.scrollY;
-    const frameTop = controls.getBoundingClientRect().top + pageTop;
-    const panelTop = panel.getBoundingClientRect().top + pageTop;
+    const frameTop = controls.getBoundingClientRect().top;
+    const panelTop = panel.getBoundingClientRect().top;
     controls.style.setProperty('--p76-visible-frame-height',
       Math.max(0, Math.floor(visibleBottom - frameTop)) + 'px');
     remote.style.setProperty('--p76-panel-visible-height',
@@ -3772,6 +3771,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if (!frame) frame = requestAnimationFrame(resizePanel);
   }
   window.addEventListener('resize', schedule);
+  window.addEventListener('scroll', schedule, { passive: true });
   viewport?.addEventListener('resize', schedule);
   viewport?.addEventListener('scroll', schedule);
   function showPanelTop() {
@@ -3861,7 +3861,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 }
 #controls #p76TimingSettings .p76-duration-value > span { color: #d2e5f3; }
 #controls #p76TimingSettings #p76V60ConfigMessage { color: #d2e5f3; }
-@media (orientation: landscape) and (max-height: 420px) {
+@media (orientation: landscape) and (max-height: 420px),
+       (orientation: landscape) and (display-mode: fullscreen) {
   #controls .p76-tabpanel[data-panel="0"] > .p76-group {
     height: auto !important;
     grid-template-rows: minmax(min-content, 1fr) !important;
