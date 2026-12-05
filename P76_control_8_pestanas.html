@@ -1352,13 +1352,15 @@ const pauseBreak=document.getElementById("p76BreakPause");
 const resumeBreak=document.getElementById("p76BreakResume");
 pauseBreak.textContent="Pausar descanso";
 resumeBreak.textContent="Reanudar descanso";
-if(control)breakDisplay.append(pauseBreak,resumeBreak);
-else document.body.append(breakDisplay);
+if(control){
+ breakDisplay.append(pauseBreak,resumeBreak);
+ document.getElementById("remotePanel").prepend(breakDisplay);
+}else document.body.append(breakDisplay);
 function renderTimingBreak(){
- if(control&&!breakDisplay.isConnected){
+ if(control){
   const preview=document.getElementById("p76PartidoPreview");
   if(!preview)return;
-  preview.append(breakDisplay);
+  if(breakDisplay.parentElement!==preview)preview.append(breakDisplay);
  }
  breakDisplay.hidden=!state.breakActive;
  if(breakDisplay.hidden)return;
