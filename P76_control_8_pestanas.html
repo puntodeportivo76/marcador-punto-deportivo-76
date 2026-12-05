@@ -1263,7 +1263,7 @@ html.p76OverlayMode #p76TimingBreakDisplay:not([hidden]){position:fixed;inset:0;
 <div class="v8-points" id="v8AwayScore">0</div>
 <div class="v8-team v8-visit"><span class="v8-color" id="v8AwayColor"></span><div class="v8-name" id="v8AwayName">VISITA</div><div class="v8-sub">FALTAS <b id="v8AwayFouls">0</b> · T <b id="v8AwayTimeouts">0</b></div></div>
 </div></div><a class="p76-extra-btn" href="?view=scoreboard" rel="noopener" target="_blank">Abrir marcador en pantalla</a></div></div><div class="p76-tabpanel" data-panel="6"><div class="p76-group" id="p76Players"><div class="v6rosterlayout"><div class="v6rosterleft"><h3>Equipo y categoría</h3><label>Equipo<select id="p76Team"><option value="home">LOCAL</option><option value="away">VISITA</option></select></label><label>Categoría<input id="p76Category" placeholder="U13" value="U13"/></label><p class="p76-help" id="p76PlayerStatus">Inicia sesión para cargar el catálogo.</p><p class="p76-help">Máximo 12 jugadoras por equipo. Guarda la nómina antes del partido.</p></div><div class="v6rosterright"><div class="v6rosterhead">Editar jugadoras</div><div class="v6nav"><button id="v6Prev">◀</button><span id="v6Index">Jugadora 0 de 0</span><button id="v6Next">▶</button></div><div id="p76Roster"></div><div class="v7rosteractions"><div class="p76-grid-two"><button class="p76-extra-btn" id="p76AddPlayer">+ Nueva jugadora</button><button class="p76-extra-btn" id="p76SaveRoster">Guardar nómina</button></div><div class="p76-grid-two"><button class="p76-extra-btn" id="p76Export">Descargar CSV</button><label class="p76-extra-btn">Importar CSV <input accept=".csv,text/csv" id="p76Import" style="display:none" type="file"/></label></div></div></div></div></div></div>
-<div class="p76-tabpanel" data-panel="8"><div class="p76-group p76-statistics"><div class="p76-stats-toolbar"><strong>ESTADÍSTICAS POR JUGADORA</strong><label>Equipo <select id="p76StatsTeam"><option value="home">LOCAL</option><option value="away">VISITA</option></select></label><button class="p76-extra-btn" id="p76StatsRefresh" type="button">Actualizar</button><button class="p76-extra-btn" id="p76RepairRoster" type="button">Recuperar nómina</button><button class="p76-extra-btn" id="p76DownloadMatch" type="button" disabled title="Disponible al finalizar el partido">Descargar</button></div><p id="p76StatsStatus" class="p76-help">Selecciona un equipo para consultar sus estadísticas.</p><div class="p76-stats-scroll"><table class="p76-stats-table"><thead><tr><th>N.º</th><th>Jugadora</th><th>+1</th><th>+2</th><th>+3</th><th>PTS</th><th>Faltas</th></tr></thead><tbody id="p76StatsRows"><tr><td colspan="7">Sin datos cargados</td></tr></tbody><tfoot id="p76StatsTotals"></tfoot></table></div><p class="p76-help">+1, +2 y +3 son canastas registradas. PTS incluye los ajustes por descuentos de −1. Los puntos del equipo sin jugadora seleccionada no se asignan individualmente.</p></div></div><div class="p76-tabpanel" data-panel="7"><div class="p76-group p76-settings"><h3>Configuración y acceso</h3><p>Administración de la sesión del control remoto.</p><p id="p76SessionInfo">Sesión activa</p><button class="p76-extra-btn" id="p76LogoutSettings" type="button">Cerrar sesión</button></div></div><div class="footer">CONTROL REMOTO • PUNTO DEPORTIVO 76</div>
+<div class="p76-tabpanel" data-panel="8"><div class="p76-group p76-statistics"><div class="p76-stats-toolbar"><strong>ESTADÍSTICAS POR JUGADORA</strong><label>Equipo <select id="p76StatsTeam"><option value="home">LOCAL</option><option value="away">VISITA</option></select></label><button class="p76-extra-btn" id="p76StatsRefresh" type="button">Actualizar</button><button class="p76-extra-btn" id="p76RepairRoster" type="button">Recuperar nómina</button><button class="p76-extra-btn" id="p76DownloadMatch" type="button" disabled title="Disponible al finalizar el partido">Descargar</button></div><p id="p76StatsStatus" class="p76-help">Selecciona un equipo para consultar sus estadísticas.</p><div class="p76-stats-scroll"><table class="p76-stats-table"><thead><tr><th>N.º</th><th>Jugadora</th><th>+1</th><th>+2</th><th>+3</th><th>PTS</th><th>Faltas</th></tr></thead><tbody id="p76StatsRows"><tr><td colspan="7">Sin datos cargados</td></tr></tbody><tfoot id="p76StatsTotals"></tfoot></table></div><p class="p76-help">+1, +2 y +3 son canastas registradas. PTS incluye los ajustes por descuentos de −1. Los puntos del equipo sin jugadora seleccionada no se asignan individualmente.</p></div></div><div class="p76-tabpanel" data-panel="7"><div class="p76-group p76-settings"><h3>Configuración y acceso</h3><p>Administración de la sesión del control remoto.</p><p id="p76SessionInfo">Sesión activa</p><button class="p76-extra-btn" id="p76AdministrativeClose" type="button" disabled>Cierre administrativo</button><button class="p76-extra-btn" id="p76LogoutSettings" type="button">Cerrar sesión</button></div></div><div class="footer">CONTROL REMOTO • PUNTO DEPORTIVO 76</div>
 </div>
 </section>
 <script type="module">
@@ -1653,7 +1653,7 @@ const matchDialog=document.createElement('dialog');
 matchDialog.id='p76MatchDialog';
 matchDialog.setAttribute('aria-labelledby','p76MatchDialogTitle');
 matchDialog.setAttribute('aria-describedby','p76MatchDialogDetail');
-matchDialog.innerHTML='<form method="dialog"><h2 id="p76MatchDialogTitle"></h2><p id="p76MatchDialogDetail"></p><div class="p76-dialog-actions"><button value="cancel" autofocus>Cancelar</button><button id="p76MatchDialogConfirm" value="confirm"></button></div></form>';
+matchDialog.innerHTML='<form method="dialog"><h2 id="p76MatchDialogTitle"></h2><p id="p76MatchDialogDetail"></p><div id="p76AdministrativeFields" hidden><label>Tipo de cierre<select id="p76AdministrativeKind" disabled><option value="early">Cierre anticipado</option><option value="suspended">Suspensión</option><option value="forfeit">W.O.</option><option value="default">Inferioridad</option><option value="cancelled">Cancelación</option><option value="abandoned">Abandono</option></select></label><label>Motivo o resolución<input id="p76AdministrativeReason" type="text" maxlength="160" disabled></label></div><div class="p76-dialog-actions"><button value="cancel" formnovalidate autofocus>Cancelar</button><button id="p76MatchDialogConfirm" value="confirm"></button></div></form>';
 $('remotePanel').append(matchDialog);
 
 const matchNotice=document.createElement('div');
@@ -1668,11 +1668,18 @@ function showMatchNotice(message,error=false){
  matchNotice.classList.toggle('p76-match-error',error);
  if(!error)matchNoticeTimer=setTimeout(()=>{matchNotice.textContent='';},3500);
 }
-function confirmMatch(title,action,detail=''){
+function confirmMatch(title,action,detail='',administrative=false){
  if(matchDialog.open)return Promise.resolve(false);
  $('p76MatchDialogTitle').textContent=title;
  $('p76MatchDialogDetail').textContent=detail;
  $('p76MatchDialogConfirm').textContent=action;
+ $('p76AdministrativeFields').hidden=!administrative;
+ $('p76AdministrativeKind').disabled=!administrative;
+ $('p76AdministrativeKind').value='early';
+ const reason=$('p76AdministrativeReason');
+ reason.disabled=!administrative;
+ reason.required=administrative;
+ reason.value='';
  matchDialog.returnValue='';
  matchDialog.showModal();
  return new Promise(resolve=>{
@@ -1739,37 +1746,77 @@ $('p76StartMatch').onclick=async()=>{
  }catch(error){console.error(error);showMatchNotice('No se pudo iniciar el partido.',true);}
  finally{matchActionBusy=false;}
 };
-$('p76EndMatch').onclick=async()=>{
+function normalFinishBlock(score){
+ if(!score)return 'Marcador no disponible';
+ if(Number(score.q)!==4&&score.q!=='EX')return 'Disponible al terminar 4Q o la prórroga';
+ if(score.breakActive||score.clockRunning||score.shotClockRunning||score.clockSeconds==null||Number(score.clockSeconds)!==0)return 'Espera a que terminen los relojes';
+ if(Number(score.homeScore??0)===Number(score.awayScore??0))return 'Empate: corresponde prórroga';
+ const key=window.p76Timing.periodKey(score),partial=score.p76PeriodResults?.[key];
+ if(!score.p76PeriodClosed||!partial||partial.homeScore!==Number(score.homeScore??0)||partial.awayScore!==Number(score.awayScore??0))return 'Confirma el cierre del período y sus pendientes';
+ return '';
+}
+const administrativeKinds={early:'Cierre anticipado',suspended:'Suspensión',forfeit:'W.O.',
+ default:'Inferioridad',cancelled:'Cancelación',abandoned:'Abandono'};
+async function finishMatch(administrative){
  if(!user||matchActionBusy)return;
  matchActionBusy=true;
  try{
-  const current=(await get(ref(db,'p76Jugadores/partidoActual'))).val()||{};
-  if(!current.started||!current.id){showMatchNotice('No hay un partido activo.',true);return}
-  const score=(await get(ref(db,'marcador'))).val()||{};
-  const result=(score.homeScore??0)+' – '+(score.awayScore??0);
-  if(!await confirmMatch('¿Finalizar partido?','Finalizar',result)||!user)return;
-  const latest=(await get(ref(db,'p76Jugadores/partidoActual'))).val();
-  if(!latest?.started||latest.id!==current.id){showMatchNotice('El partido activo cambió.',true);return}
+  const current=(await get(ref(db,'p76Jugadores/partidoActual'))).val();
+  if(!current?.started||!current.id){showMatchNotice('No hay un partido activo.',true);return}
+  const score=(await get(ref(db,'marcador'))).val();
+  if(!score){showMatchNotice('Marcador no disponible.',true);return}
+  const blocked=administrative?'':normalFinishBlock(score);
+  if(blocked){showMatchNotice(blocked,true);return}
+  const home=Number(score.homeScore??0),away=Number(score.awayScore??0);
+  if(!await confirmMatch(administrative?'¿Cerrar administrativamente?':'¿Finalizar partido?',
+   administrative?'Registrar cierre':'Finalizar',home+' – '+away,administrative)||!user)return;
+  const kind=administrative?$('p76AdministrativeKind').value:'normal';
+  const reason=administrative?$('p76AdministrativeReason').value.trim():'';
+  if(administrative&&(!Object.hasOwn(administrativeKinds,kind)||!reason)){showMatchNotice('Indica el motivo del cierre.',true);return}
   const endedAt=Date.now();
-  await update(ref(db),{
-   'p76Jugadores/ultimoPartidoFinalizado':{...current,started:false,endedAt,periodResults:score.p76PeriodResults||null},
-   [`p76Jugadores/parciales/${current.id}`]:score.p76PeriodResults||null,
-   'p76Jugadores/partidoActual':{id:'preparacion_'+endedAt,started:false,endedAt},
-   'marcador':{...((await get(ref(db,'marcador'))).val()||{}),homeScore:0,awayScore:0,homeFouls:0,awayFouls:0,homeTimeouts:0,awayTimeouts:0,homeLogo:'',awayLogo:'',homeName:'',awayName:'',possession:'none',q:1,clockSeconds:600,clockRunning:false,clockEndAt:null,shotClockSeconds:24,shotClockRunning:false,shotClockEndAt:null,shotClockSide:'none',shotClockResumeOnMainStart:false,shotClockExpiredSide:null,shotClockExpiredUntil:null,periodExpiredUntil:null,breakActive:false,breakEndAt:null,timeoutEndAt:null,p76ClearedAfterFinish:true},
-   'teamIntroOverlay/homeName':'', 'teamIntroOverlay/awayName':'', 'teamIntroOverlay/homeLogo':'', 'teamIntroOverlay/awayLogo':''
-  });
-  showMatchNotice('Partido finalizado.');
+  const root=ref(db);
+  const result=await runTransaction(root,data=>{
+   if(data===null)return null;
+   const players=data.p76Jugadores,latest=players?.partidoActual,live=data.marcador;
+   if(!latest?.started||latest.id!==current.id||!live||
+    (live.p76PeriodMatchId&&live.p76PeriodMatchId!==current.id)||
+    Number(live.homeScore??0)!==home||Number(live.awayScore??0)!==away||
+    window.p76Timing.periodKey(live)!==window.p76Timing.periodKey(score)||
+    (!administrative&&normalFinishBlock(live)))return;
+   const finished={...latest,started:false,endedAt,homeScore:home,awayScore:away,
+    finalPeriod:window.p76Timing.periodKey(live),closeKind:kind,closeReason:reason,
+    periodResults:live.p76PeriodResults||null};
+   return {...data,
+    p76Jugadores:{...players,ultimoPartidoFinalizado:finished,
+     partidosFinalizados:{...players.partidosFinalizados,[current.id]:finished},
+     parciales:{...players.parciales,[current.id]:live.p76PeriodResults||null},
+     partidoActual:{id:'preparacion_'+endedAt,started:false,endedAt}},
+    marcador:{...live,homeScore:0,awayScore:0,homeFouls:0,awayFouls:0,homeTimeouts:0,awayTimeouts:0,
+     homeLogo:'',awayLogo:'',homeName:'',awayName:'',possession:'none',q:1,overtimeNumber:0,
+     clockSeconds:600,clockRunning:false,clockEndAt:null,shotClockSeconds:24,shotClockRunning:false,
+     shotClockEndAt:null,shotClockSide:'none',shotClockResumeOnMainStart:false,shotClockExpiredSide:null,
+     shotClockExpiredUntil:null,periodExpiredUntil:null,breakActive:false,breakEndAt:null,
+     timeoutEndAt:null,p76PeriodClosed:false,p76PeriodMatchId:null,p76PeriodResults:null,p76ClearedAfterFinish:true},
+    teamIntroOverlay:{...data.teamIntroOverlay,homeName:'',awayName:'',homeLogo:'',awayLogo:''}};
+  },{applyLocally:false});
+  if(!result.committed||result.snapshot.child('p76Jugadores/ultimoPartidoFinalizado/id').val()!==current.id){
+   showMatchNotice('El estado cambió. Revisa el marcador.',true);return;
+  }
+  showMatchNotice(administrative?'Cierre administrativo guardado.':'Partido finalizado.');
   await refresh().catch(console.warn);
   await p76UpdateDownloadState().catch(console.warn);
  }catch(error){console.error(error);showMatchNotice('No se pudo finalizar el partido.',true);}
  finally{matchActionBusy=false;}
-};
+}
+$('p76EndMatch').onclick=()=>finishMatch(false);
+$('p76AdministrativeClose').onclick=()=>finishMatch(true);
 // P76 v55: bloqueo de controles de partido y faltas/puntos mientras no hay partido activo.
 // El estado proviene de la misma ruta Firebase utilizada por Iniciar/Finalizar partido.
 let p76V55MatchActive=false,p76V55MatchKnown=false;
 let periodMatchId=null, periodGame=null, periodActionBusy=false;
 const p76V55Panels=[...document.querySelectorAll('#controls .p76-tabpanel[data-panel="0"], #controls .p76-tabpanel[data-panel="1"]')];
 function p76V55UpdateControls(){
+ $('p76AdministrativeClose').disabled=!p76V55MatchKnown||!p76V55MatchActive;
  for(const panel of p76V55Panels){
   panel.querySelectorAll('button,input,select,textarea').forEach(el=>{
    // Iniciar partido debe estar disponible antes del comienzo y después del término.
@@ -1777,7 +1824,10 @@ function p76V55UpdateControls(){
    const closingPeriod=el.id==='v10NextPartido';
    const periodAvailable=periodGame&&(window.p76Timing.canClosePeriod(periodGame)||window.p76Timing.canPrepareOvertime(periodGame));
    const shouldDisable=!p76V55MatchKnown||(allowStart?p76V55MatchActive:!p76V55MatchActive)
-    ||(closingPeriod&&(!periodAvailable||periodActionBusy));
+    ||(closingPeriod&&(!periodAvailable||periodActionBusy))
+    ||(el.id==='p76EndMatch'&&Boolean(normalFinishBlock(periodGame)))
+    ||(panel.dataset.panel==='1'&&periodGame?.p76PeriodClosed===true);
+   if(el.id==='p76EndMatch')el.title=normalFinishBlock(periodGame);
    if(closingPeriod){
     el.textContent=periodGame&&window.p76Timing.canPrepareOvertime(periodGame)?'Preparar prórroga':'Cerrar período';
     el.title=periodAvailable?'':periodGame?.breakActive?'Descanso en curso':periodGame?.p76PeriodClosed?'Período cerrado':'Espera a 00:00';
@@ -2036,13 +2086,23 @@ async function p76RenderStats(){
  if(!user){msg.textContent='Inicia sesión para consultar las estadísticas.';return;}
  try{
   const current=(await get(ref(db,'p76Jugadores/partidoActual'))).val()||{};
-  const mid=current.id||'preparacion';
-  const resolved=await p76ResolveRoster(team,current);
+  const finished=!current.started?(await get(ref(db,'p76Jugadores/ultimoPartidoFinalizado'))).val():null;
+  const mid=finished?.id||current.id||'preparacion';
+  const resolved=finished?.id
+   ?await get(ref(db,`p76Jugadores/nominas/${mid}/${team}`)).then(snapshot=>{
+    const active=snapshot.val();
+    return {active,list:active?.players||[],club:finished[team+'Team']||(team==='home'?'LOCAL':'VISITA'),cat:finished.category||'',errors:[]};
+   })
+   :await p76ResolveRoster(team,current);
   const {list,active,club,cat,errors}=resolved;
   const roster=active?.players?.length?active:null;
   const statSnap=await get(ref(db,`p76Jugadores/estadisticas/${mid}/${team}`)).catch(e=>{errors.push(e.message);return null});
   if(request!==p76StatsRequest)return;
   const stats=statSnap?.val()||{};
+  if(finished?.id){
+   $('p76StatsTeam').options[0].textContent=finished.homeTeam||'LOCAL';
+   $('p76StatsTeam').options[1].textContent=finished.awayTeam||'VISITA';
+  }
   msg.textContent=`${(roster?.team||club).toUpperCase()} · ${(roster?.category||cat).toUpperCase()} · ${list.length} jugadoras · ${current.started?'Partido en curso':'Preparación / partido finalizado'}`;
   const totals={ft:0,two:0,three:0,pts:0,fouls:0};body.replaceChildren();
   const addCell=(row,value)=>{const td=document.createElement('td');td.textContent=String(value);row.appendChild(td)};
@@ -2054,7 +2114,11 @@ async function p76RenderStats(){
   if(!list.length)body.innerHTML='<tr><td colspan="7">No se encontró una nómina ni un catálogo para este equipo. Revisa el nombre y categoría en Equipos / Jugadores.</td></tr>';
   const tr=document.createElement('tr');['','TOTAL',totals.ft,totals.two,totals.three,totals.pts,totals.fouls].forEach(x=>addCell(tr,x));foot.replaceChildren(tr);
   if(errors.length)msg.textContent+=' · Algunas consultas Firebase fallaron: '+errors.join('; ');
-  if(!current.started)msg.textContent+=' · Para registrar nuevas estadísticas individuales, inicia un partido.';
+  if(finished?.homeScore!=null&&finished.awayScore!=null){
+   const label=administrativeKinds[finished.closeKind]||'Resultado final';
+   msg.textContent=label+' · '+(finished.homeTeam||'Local')+' '+finished.homeScore+'–'+finished.awayScore+' '+(finished.awayTeam||'Visita')
+    +(finished.closeReason?' · '+finished.closeReason:'')+' · '+list.length+' jugadoras';
+  }
  }catch(e){if(request!==p76StatsRequest)return;msg.textContent='No se pudieron leer las estadísticas: '+e.message;body.innerHTML='<tr><td colspan="7">Error de lectura. No se ha modificado ningún dato.</td></tr>';}
 }
 $('p76RepairRoster').onclick=async()=>{
@@ -4060,7 +4124,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #p76MatchDialog::backdrop { background: rgb(0 0 0 / 65%); }
 #p76MatchDialog h2 { margin: 0 0 8px; font-size: 17px; }
 #p76MatchDialog p { margin: 0 0 9px; font-size: 14px; }
-#p76MatchDialog p:empty, #p76MatchNotice:empty { display: none; }
+#p76MatchDialog p:empty, #p76MatchNotice:empty, #p76AdministrativeFields[hidden] { display: none; }
+#p76AdministrativeFields { display: grid; gap: 6px; margin-bottom: 8px; }
+#p76AdministrativeFields label { display: grid; gap: 2px; font-size: 12px; }
+#p76AdministrativeFields :is(select,input) { box-sizing: border-box; min-width: 0; width: 100%; }
 #p76MatchDialog .p76-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 #p76MatchDialog button {
  min-height: 34px; padding: 4px 10px; border: 1px solid #52677b;
