@@ -1191,6 +1191,7 @@ html.p76OverlayMode #p76TimingBreakDisplay:not([hidden]){position:fixed;inset:0;
 <div class="v10-clock v11-clock-partido">
  <fieldset id="p76TimingSettings">
   <legend>Duraciones del partido</legend>
+  <label class="p76-timing-profile">Perfil de duraciones <select id="p76TimingProfile"><option value="custom">Personalizado</option><option value="fiba2026">FIBA 2026</option></select></label>
   <div class="p76-duration-grid">
    <div class="p76-duration-card">
     <strong>Período regular</strong>
@@ -1274,9 +1275,11 @@ const app=initializeApp({apiKey:"AIzaSyDWTIbXWPi7vfne3A3B8QE_oNOm1I_XBIM",authDo
 const db=getDatabase(app),gameRef=ref(db,"marcador"),auth=getAuth(app);
 const control=new URLSearchParams(location.search).get("view")!=="scoreboard";
 const defaults={period:600,break:0,halftime:0,overtime:300,overtimeBreak:120};
+const fibaTiming={profile:"fiba2026",period:600,break:120,halftime:900,overtime:300,overtimeBreak:120};
 const validSeconds=(value,min)=>Number.isInteger(value)&&value>=min&&value<=5999;
 function timingConfig(raw={}, fallback=600){
- return {period:validSeconds(raw.period,1)?raw.period:fallback,
+ if(raw.profile==="fiba2026")return {...fibaTiming};
+ return {profile:"custom",period:validSeconds(raw.period,1)?raw.period:fallback,
   break:validSeconds(raw.break,0)?raw.break:defaults.break,
   halftime:validSeconds(raw.halftime,0)?raw.halftime:defaults.halftime,
   overtime:validSeconds(raw.overtime,1)?raw.overtime:defaults.overtime,
@@ -1895,18 +1898,31 @@ $('v10NextPartido').addEventListener('click',async()=>{
 // Configuración de descansos en Firebase, compartida con la pantalla.
 const p76TimingRef=ref(db,'marcador/p76Timing');
 const timingFields={break:'p76TimingBreak',halftime:'p76TimingHalftime',overtime:'p76TimingOvertime',overtimeBreak:'p76TimingOvertimeBreak'};
-onValue(p76TimingRef,snapshot=>{
- const saved=snapshot.val();
- const config=window.p76Timing.timingConfig(saved||{});
- if(saved?.period&&!['v10MinutesPartido','v10SecondsPartido'].includes(document.activeElement?.id)){
+const timingProfile=$('p76TimingProfile');
+function renderTimingInputs(config){
+ const fiba=config.profile==='fiba2026';
+ if(fiba||!['v10MinutesPartido','v10SecondsPartido'].includes(document.activeElement?.id)){
   for(const suffix of ['','Partido']){
    $('v10Minutes'+suffix).value=Math.floor(config.period/60);
    $('v10Seconds'+suffix).value=config.period%60;
   }
  }
  for(const [key,id] of Object.entries(timingFields)){
-  if(document.activeElement?.id!==id)$(id).value=config[key];
+  if(fiba||document.activeElement?.id!==id)$(id).value=config[key];
  }
+ for(const id of ['v10MinutesPartido','v10SecondsPartido',...Object.values(timingFields)])$(id).readOnly=fiba;
+}
+onValue(p76TimingRef,snapshot=>{
+ const saved=snapshot.val()||{};
+ const config=window.p76Timing.timingConfig(saved);
+ timingProfile.value=config.profile;
+ renderTimingInputs(config);
+});
+timingProfile.addEventListener('change',()=>{
+ const raw={profile:timingProfile.value,period:Number($('v10MinutesPartido').value)*60+Number($('v10SecondsPartido').value)};
+ for(const [key,id] of Object.entries(timingFields))raw[key]=Number($(id).value);
+ renderTimingInputs(window.p76Timing.timingConfig(raw));
+ $('p76TimingStatus').textContent='Guarda las duraciones para aplicar el perfil.';
 });
 $('v10ApplyPartido').textContent='Guardar duraciones';
 $('v10ApplyPartido').addEventListener('click',async event=>{
@@ -1922,9 +1938,9 @@ $('v10ApplyPartido').addEventListener('click',async event=>{
   const match=(await get(ref(db,'p76Jugadores/partidoActual'))).val();
   if(match?.started){message.textContent='Guarda las duraciones antes de iniciar el partido.';return;}
   const period=Number(minutes.value)*60+Number(seconds.value);
-  const config={period};
+  const config={period,profile:timingProfile.value};
   for(const [key,id] of Object.entries(timingFields))config[key]=Number($(id).value);
-  await update(ref(db,'marcador'),{p76Timing:config,clockSeconds:period,clockRunning:false,clockEndAt:null});
+  await update(ref(db,'marcador'),{p76Timing:window.p76Timing.timingConfig(config),clockSeconds:period,clockRunning:false,clockEndAt:null});
   message.textContent='Duraciones guardadas.';
  }catch(error){message.textContent='No se pudieron guardar las duraciones: '+error.message;}
 },true);
@@ -3442,6 +3458,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <style id="p76-tiempos-layout">
 #controls #p76TimingSettings{min-width:0;margin:0;padding:10px;border:1px solid #52677b;border-radius:8px}
 #controls #p76TimingSettings legend{padding:0 5px;font-weight:800}
+#controls .p76-timing-profile{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:11px;font-weight:700}
+#controls #p76TimingProfile{width:auto;min-height:24px;padding:2px 4px;font-size:11px}
 #controls .p76-duration-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #controls .p76-duration-card{min-width:0;padding:7px;background:#0a1b2d;border:1px solid #364d62;border-radius:6px;font-size:12px}
 #controls .p76-duration-period{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:5px}
