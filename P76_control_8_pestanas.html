@@ -3864,10 +3864,15 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 @media (orientation: landscape) and (max-height: 420px) {
   #controls .p76-tabpanel[data-panel="0"] > .p76-group {
     height: auto !important;
-    min-height: 0 !important;
-    grid-template-rows: auto !important;
+    grid-template-rows: minmax(min-content, 1fr) !important;
+    box-sizing: border-box;
+    min-height: max(0px, calc(var(--p76-panel-visible-height, 0px) - 6px)) !important;
     margin-block: 0 !important;
     padding-block: 3px !important;
+  }
+  #controls #remotePanel > .p76-tabpanel[data-panel="0"].active {
+    padding-bottom: 3px !important;
+    overflow-x: hidden;
   }
   #controls #p76PartidoControlsColumn,
   #controls #p76ShotSectionV52,
@@ -3878,8 +3883,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     max-height: none !important;
   }
   #controls #p76PartidoPreview #p76LargeMiniPartido {
+    flex-basis: 0 !important;
     height: auto !important;
-    min-height: 0 !important;
+    min-height: 180px !important;
     max-height: none !important;
   }
   #controls #p76PartidoControlsColumn { gap: 3px !important; }
