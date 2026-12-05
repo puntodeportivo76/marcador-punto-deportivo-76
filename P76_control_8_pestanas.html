@@ -1287,7 +1287,7 @@ function timingConfig(raw={}, fallback=600){
 }
 const clearBreak={breakActive:false,breakEndAt:null,breakAfterPeriod:null,breakDurationSeconds:0,breakPaused:false,breakPausedSeconds:0,breakPausedMs:null};
 const stopClocks={clockRunning:false,clockEndAt:null,shotClockSeconds:24,shotClockRunning:false,shotClockEndAt:null,
- shotClockResumeOnMainStart:false,shotClockZeroHandled:false,shotClockExpiredUntil:null,shotClockExpiredSide:null,shotClockPendingAt:null};
+ shotClockResumeOnMainStart:false,shotClockZeroHandled:false,shotClockExpiredUntil:null,shotClockExpiredSide:null,shotClockPendingAt:null,shotClockPendingSide:null};
 function preparePeriod(q,duration){
  return {...stopClocks,...clearBreak,q,clockSeconds:duration,periodExpiredUntil:null,p76PeriodClosed:false,
   homeFouls:0,awayFouls:0,homeTimeouts:0,awayTimeouts:0};
@@ -1756,7 +1756,7 @@ $('p76StartMatch').onclick=async()=>{
    q:1,clockSeconds:matchTiming.period,p76PeriodDurationSeconds:matchTiming.period,clockRunning:false,clockEndAt:null,
    shotClockSeconds:24,shotClockRunning:false,shotClockEndAt:null,
    shotClockResumeOnMainStart:false,shotClockSide:'none',
-   shotClockZeroHandled:false,shotClockExpiredUntil:null,shotClockPendingAt:null,
+   shotClockZeroHandled:false,shotClockExpiredUntil:null,shotClockPendingAt:null,shotClockPendingSide:null,
    shotClockExpiredSide:null,periodExpiredUntil:null,p76ClearedAfterFinish:false,
    breakEndAt:null,breakPausedSeconds:0,breakPausedMs:null,breakPaused:false,
    breakAfterPeriod:null,breakDurationSeconds:0,breakActive:false,timeoutEndAt:null,timeoutTeam:null,timeoutDurationSeconds:null
@@ -1837,7 +1837,7 @@ async function finishMatch(administrative){
      homeLogo:'',awayLogo:'',homeName:'',awayName:'',possession:'none',q:1,overtimeNumber:0,
      clockSeconds:600,clockRunning:false,clockEndAt:null,shotClockSeconds:24,shotClockRunning:false,
      shotClockEndAt:null,shotClockSide:'none',shotClockResumeOnMainStart:false,shotClockExpiredSide:null,
-     shotClockExpiredUntil:null,shotClockPendingAt:null,periodExpiredUntil:null,breakActive:false,breakEndAt:null,
+     shotClockExpiredUntil:null,shotClockPendingAt:null,shotClockPendingSide:null,periodExpiredUntil:null,breakActive:false,breakEndAt:null,
      timeoutEndAt:null,p76PeriodClosed:false,p76PeriodMatchId:null,p76PeriodResults:null,p76ClearedAfterFinish:true},
     teamIntroOverlay:{...data.teamIntroOverlay,homeName:'',awayName:'',homeLogo:'',awayLogo:''}};
   },{applyLocally:false});
@@ -2032,27 +2032,41 @@ const p76Other=pos=>pos==='home'?'away':pos==='away'?'home':'home';
 async function p76ShotWrite(patch){if(!user){alert('Inicia sesión para controlar los relojes.');return false}try{await update(p76ShotGameRef,patch);return true}catch(e){alert('No se pudo actualizar el reloj: '+e.message);return false}}
 $('p76Possession').textContent='⇄ POSESIÓN';
 function expiredShotState(current,now){
+ if(current.breakActive)return;
+ const legacySide=current.shotClockExpiredSide;
+ const pendingSide=current.shotClockPendingSide||legacySide||current.shotClockSide;
+ if(!['home','away'].includes(pendingSide))return;
+ if(!current.clockRunning&&!current.shotClockRunning&&current.shotClockExpiredUntil&&legacySide){
+  // Un control anterior puede escribir el cambio de equipo al mismo vencimiento.
+  // Su aviso conserva el equipo que tenía el reloj antes de cambiarlo.
+  return {shotClockPendingAt:current.shotClockPendingAt||Number(current.shotClockExpiredUntil),
+   shotClockPendingSide:pendingSide,shotClockSide:pendingSide,shotClockSeconds:0,
+   shotClockResumeOnMainStart:false,shotClockExpiredUntil:null,shotClockExpiredSide:null};
+ }
+ if(current.shotClockPendingAt)return;
  const end=Number(current.shotClockEndAt);
- if(current.breakActive||current.shotClockPendingAt||!current.shotClockRunning||!end||end>now)return;
+ if(!current.shotClockRunning||!end||end>now)return;
  const mainEnd=Number(current.clockEndAt);
  if(!current.clockRunning||!mainEnd||end>=mainEnd)return;
  return {clockSeconds:Math.ceil((mainEnd-end)/1000),clockRunning:false,clockEndAt:null,
   shotClockSeconds:0,shotClockRunning:false,shotClockEndAt:null,shotClockResumeOnMainStart:false,
-  shotClockPendingAt:end,shotClockExpiredUntil:null,shotClockExpiredSide:null};
+  shotClockPendingAt:end,shotClockPendingSide:pendingSide,shotClockExpiredUntil:null,shotClockExpiredSide:null};
 }
 function resolveExpiredShot(current,choice){
- const side=current.shotClockSide;
+ const side=current.shotClockPendingSide||current.shotClockExpiredSide||current.shotClockSide;
  if(!current.shotClockPendingAt||!['home','away'].includes(side))return;
  const seconds={offensive:14,defensive:24,basket:24,violationBack:24,violationFront:14}[choice];
  if(!Number.isInteger(seconds))return;
- return {shotClockPendingAt:null,shotClockSide:choice==='offensive'?side:p76Other(side),
+ return {shotClockPendingAt:null,shotClockPendingSide:null,shotClockSide:choice==='offensive'?side:p76Other(side),
   shotClockSeconds:seconds,shotClockRunning:false,shotClockEndAt:null,
-  shotClockResumeOnMainStart:Number(current.clockSeconds)>0,shotClockZeroHandled:false};
+  shotClockResumeOnMainStart:Number(current.clockSeconds)>0,shotClockZeroHandled:false,
+  shotClockExpiredUntil:null,shotClockExpiredSide:null};
 }
 async function resolveShotDialog(){
  const pendingAt=periodGame?.shotClockPendingAt,matchId=periodMatchId;
  if(!user||!pendingAt||!matchId)return;
- const name=periodGame.shotClockSide==='home'?'Local':'Visita';
+ const side=periodGame.shotClockPendingSide||periodGame.shotClockExpiredSide||periodGame.shotClockSide;
+ const name=side==='home'?'Local':'Visita';
  try{
   if(!await confirmMatch('Resolver jugada','Aplicar','24/14 agotado · '+name+
    '. Registra los puntos en Puntos y Faltas si la canasta fue válida.',false,true)||!user)return;
@@ -2109,7 +2123,8 @@ setInterval(async()=>{
  const periodZero=p76ShotData.clockRunning&&p76ShotData.clockEndAt&&Date.now()>=Number(p76ShotData.clockEndAt);
  const shotZero=p76ShotData.shotClockRunning&&p76ShotData.shotClockEndAt&&Date.now()>=Number(p76ShotData.shotClockEndAt);
  const breakZero=p76ShotData.breakActive&&p76ShotData.breakEndAt&&Date.now()>=Number(p76ShotData.breakEndAt);
- if(!periodZero&&!shotZero&&!breakZero)return;
+ const legacyExpired=periodGame?.shotClockExpiredUntil&&periodGame.shotClockExpiredSide;
+ if(!periodZero&&!shotZero&&!breakZero&&!legacyExpired)return;
  p76EndPending=true;
  try{
   await runTransaction(p76ShotGameRef,latest=>{
@@ -2516,16 +2531,17 @@ function render(){
  put('p76lmPeriod',m.q==='EX'?'PRÓRROGA · OT'+(Number(m.overtimeNumber)||1):(m.q||1)+'º PERÍODO');
  put('p76lmClock',clock(remain(m.clockRunning,m.clockEndAt,m.clockSeconds)));
  const seconds=remain(m.shotClockRunning,m.shotClockEndAt,m.shotClockSeconds??24);
+ const shotSide=m.shotClockPendingAt?(m.shotClockPendingSide||m.shotClockExpiredSide||m.shotClockSide):m.shotClockSide;
  for(const side of ['home','away']){
   const e=$('p76lmShot'+(side==='home'?'Home':'Away'));
   if(!e)continue;
   const expired=Number(m.shotClockExpiredUntil)>Date.now()&&m.shotClockExpiredSide===side;
-  const pending=Boolean(m.shotClockPendingAt)&&m.shotClockSide===side;
-  e.textContent=pending?'00':expired?'0':String(m.shotClockSide===side?seconds:24);
+  const pending=Boolean(m.shotClockPendingAt)&&shotSide===side;
+  e.textContent=m.shotClockPendingAt?(pending?'00':'24'):expired?'0':String(shotSide===side?seconds:24);
   e.classList.toggle('p76-shot-pending',pending);
-  e.classList.toggle('p76-shot-blink',expired);
-  e.classList.toggle('active',m.shotClockSide===side);
-  e.classList.toggle('inactive',m.shotClockSide!==side);
+  e.classList.toggle('p76-shot-blink',expired&&!m.shotClockPendingAt);
+  e.classList.toggle('active',shotSide===side);
+  e.classList.toggle('inactive',shotSide!==side);
  }
 }
 function start(){
