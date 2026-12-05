@@ -1290,6 +1290,7 @@ const stopClocks={clockRunning:false,clockEndAt:null,shotClockSeconds:24,shotClo
  shotClockResumeOnMainStart:false,shotClockZeroHandled:false,shotClockExpiredUntil:null,shotClockExpiredSide:null,shotClockPendingAt:null,shotClockPendingSide:null};
 function preparePeriod(q,duration){
  return {...stopClocks,...clearBreak,q,clockSeconds:duration,periodExpiredUntil:null,p76PeriodClosed:false,
+  ballControlTeam:"none",throwInTeam:"none",alternatingThrowIn:false,shotClockSide:"none",
   homeFouls:0,awayFouls:0,homeTimeouts:0,awayTimeouts:0};
 }
 const nextOvertimeNumber=current=>current.q==="EX"?(Number(current.overtimeNumber)||1)+1:1;
@@ -1656,7 +1657,7 @@ const matchDialog=document.createElement('dialog');
 matchDialog.id='p76MatchDialog';
 matchDialog.setAttribute('aria-labelledby','p76MatchDialogTitle');
 matchDialog.setAttribute('aria-describedby','p76MatchDialogDetail');
-matchDialog.innerHTML='<form method="dialog"><h2 id="p76MatchDialogTitle"></h2><p id="p76MatchDialogDetail"></p><div id="p76AdministrativeFields" hidden><label>Tipo de cierre<select id="p76AdministrativeKind" disabled><option value="early">Cierre anticipado</option><option value="suspended">Suspensión</option><option value="forfeit">W.O.</option><option value="default">Inferioridad</option><option value="cancelled">Cancelación</option><option value="abandoned">Abandono</option></select></label><label>Motivo o resolución<input id="p76AdministrativeReason" type="text" maxlength="160" disabled></label></div><label id="p76ShotResolutionField" hidden>Qué ocurrió<select id="p76ShotResolution" disabled><option value="">Selecciona una jugada…</option><option value="offensive">Rebote ofensivo tras aro · 14</option><option value="defensive">Rebote o control rival · 24</option><option value="basket">Canasta válida · rival 24</option><option value="violationBack">Violación · saque rival en pista trasera · 24</option><option value="violationFront">Violación · saque rival en pista delantera · 14</option></select></label><div class="p76-dialog-actions"><button value="cancel" formnovalidate autofocus>Cancelar</button><button id="p76MatchDialogConfirm" value="confirm"></button></div></form>';
+matchDialog.innerHTML='<form method="dialog"><h2 id="p76MatchDialogTitle"></h2><p id="p76MatchDialogDetail"></p><div id="p76AdministrativeFields" hidden><label>Tipo de cierre<select id="p76AdministrativeKind" disabled><option value="early">Cierre anticipado</option><option value="suspended">Suspensión</option><option value="forfeit">W.O.</option><option value="default">Inferioridad</option><option value="cancelled">Cancelación</option><option value="abandoned">Abandono</option></select></label><label>Motivo o resolución<input id="p76AdministrativeReason" type="text" maxlength="160" disabled></label></div><label id="p76ShotResolutionField" hidden>Qué ocurrió<select id="p76ShotResolution" disabled><option value="">Selecciona una jugada…</option><option value="offensive">Rebote ofensivo tras aro · 14</option><option value="defensive">Rebote o control rival · 24</option><option value="basket">Canasta válida · rival 24</option><option value="violationBack">Violación · saque rival en pista trasera · 24</option><option value="violationFront">Violación · saque rival en pista delantera · 14</option></select></label><label id="p76PossessionField" hidden>Acción<select id="p76PossessionChoice" disabled><option value="">Selecciona una acción…</option><option value="jumpHome">Salto inicial · primer control Local</option><option value="jumpAway">Salto inicial · primer control Visita</option><option value="stealHome">Robo o nuevo control · Local</option><option value="stealAway">Robo o nuevo control · Visita</option><option value="throwHome">Derecho a saque · Local</option><option value="throwAway">Derecho a saque · Visita</option><option value="alternate">Conceder saque alterno</option><option value="complete">Completar saque alterno</option><option value="violation">Violación del equipo que saca</option></select></label><div class="p76-dialog-actions"><button value="cancel" formnovalidate autofocus>Cancelar</button><button id="p76MatchDialogConfirm" value="confirm"></button></div></form>';
 $('remotePanel').append(matchDialog);
 
 const matchNotice=document.createElement('div');
@@ -1671,7 +1672,7 @@ function showMatchNotice(message,error=false){
  matchNotice.classList.toggle('p76-match-error',error);
  if(!error)matchNoticeTimer=setTimeout(()=>{matchNotice.textContent='';},3500);
 }
-function confirmMatch(title,action,detail='',administrative=false,shotResolution=false){
+function confirmMatch(title,action,detail='',administrative=false,shotResolution=false,possessionAction=false){
  if(matchDialog.open)return Promise.resolve(false);
  $('p76MatchDialogTitle').textContent=title;
  $('p76MatchDialogDetail').textContent=detail;
@@ -1688,6 +1689,11 @@ function confirmMatch(title,action,detail='',administrative=false,shotResolution
  resolution.disabled=!shotResolution;
  resolution.required=shotResolution;
  resolution.value='';
+ $('p76PossessionField').hidden=!possessionAction;
+ const possessionChoice=$('p76PossessionChoice');
+ possessionChoice.disabled=!possessionAction;
+ possessionChoice.required=possessionAction;
+ possessionChoice.value='';
  matchDialog.returnValue='';
  matchDialog.showModal();
  return new Promise(resolve=>{
@@ -1752,7 +1758,7 @@ $('p76StartMatch').onclick=async()=>{
   const id='partido_'+createdAt+'_'+crypto.randomUUID().slice(0,8);
   const initialGame={p76MatchTiming:matchTiming,overtimeNumber:0,p76FirstClockStarted:false,p76PeriodMatchId:id,p76PeriodClosed:false,p76PeriodResults:null,
    homeScore:0,awayScore:0,homeFouls:0,awayFouls:0,
-   homeTimeouts:0,awayTimeouts:0,possession:'none',
+   homeTimeouts:0,awayTimeouts:0,possession:'none',ballControlTeam:'none',throwInTeam:'none',alternatingThrowIn:false,
    q:1,clockSeconds:matchTiming.period,p76PeriodDurationSeconds:matchTiming.period,clockRunning:false,clockEndAt:null,
    shotClockSeconds:24,shotClockRunning:false,shotClockEndAt:null,
    shotClockResumeOnMainStart:false,shotClockSide:'none',
@@ -1834,7 +1840,7 @@ async function finishMatch(administrative){
      parciales:{...players.parciales,[current.id]:live.p76PeriodResults||null},
      partidoActual:{id:'preparacion_'+endedAt,started:false,endedAt}},
     marcador:{...live,homeScore:0,awayScore:0,homeFouls:0,awayFouls:0,homeTimeouts:0,awayTimeouts:0,
-     homeLogo:'',awayLogo:'',homeName:'',awayName:'',possession:'none',q:1,overtimeNumber:0,
+     homeLogo:'',awayLogo:'',homeName:'',awayName:'',possession:'none',ballControlTeam:'none',throwInTeam:'none',alternatingThrowIn:false,q:1,overtimeNumber:0,
      clockSeconds:600,clockRunning:false,clockEndAt:null,shotClockSeconds:24,shotClockRunning:false,
      shotClockEndAt:null,shotClockSide:'none',shotClockResumeOnMainStart:false,shotClockExpiredSide:null,
      shotClockExpiredUntil:null,shotClockPendingAt:null,shotClockPendingSide:null,periodExpiredUntil:null,breakActive:false,breakEndAt:null,
@@ -1869,7 +1875,8 @@ function p76V55UpdateControls(){
     ||(closingPeriod&&(!periodAvailable||periodActionBusy))
     ||(el.id==='p76EndMatch'&&Boolean(normalFinishBlock(periodGame)))
     ||(panel.dataset.panel==='1'&&periodGame?.p76PeriodClosed===true)
-    ||(['p76Shot24','p76Shot14','p76PauseAll'].includes(el.id)&&Boolean(periodGame?.shotClockPendingAt));
+    ||(['p76Shot24','p76Shot14','p76PauseAll'].includes(el.id)&&Boolean(periodGame?.shotClockPendingAt))
+    ||(['p76Shot24','p76Shot14','p76ShotSwitch'].includes(el.id)&&periodGame?.alternatingThrowIn===true);
    if(el.id==='p76ShotSwitch'){
     el.textContent=periodGame?.shotClockPendingAt?'Resolver jugada':'CAMBIAR';
     el.classList.toggle('p76-shot-pending',Boolean(periodGame?.shotClockPendingAt));
@@ -2023,14 +2030,59 @@ $('p76BreakStop').onclick=async()=>{
 };
 
 
-let p76ShotData={shotClockExpiredUntil:null,shotClockSeconds:24,shotClockRunning:false,shotClockEndAt:null,shotClockResumeOnMainStart:false,shotClockZeroHandled:false,possession:'none',shotClockSide:'none',clockSeconds:600,clockRunning:false,clockEndAt:null};
+let p76ShotData={shotClockExpiredUntil:null,shotClockSeconds:24,shotClockRunning:false,shotClockEndAt:null,shotClockResumeOnMainStart:false,shotClockZeroHandled:false,possession:'none',ballControlTeam:'none',throwInTeam:'none',alternatingThrowIn:false,shotClockSide:'none',clockSeconds:600,clockRunning:false,clockEndAt:null};
 const p76Remain=(running,end,seconds)=>running&&end?Math.max(0,Math.ceil((Number(end)-Date.now())/1000)):Math.max(0,Number(seconds)||0);
 // El contador de posesion nunca avanza cuando el reloj principal esta detenido.
 const p76ShotRemaining=()=>p76Remain(p76ShotData.shotClockRunning && p76ShotData.clockRunning,p76ShotData.shotClockEndAt,p76ShotData.shotClockSeconds);
 const p76PeriodRemaining=()=>p76Remain(p76ShotData.clockRunning,p76ShotData.clockEndAt,p76ShotData.clockSeconds);
-const p76Other=pos=>pos==='home'?'away':pos==='away'?'home':'home';
+const p76Other=pos=>pos==='home'?'away':'home';
+const currentBallSide=state=>[state.ballControlTeam,state.throwInTeam,state.shotClockSide].find(side=>side==='home'||side==='away')||'none';
 async function p76ShotWrite(patch){if(!user){alert('Inicia sesión para controlar los relojes.');return false}try{await update(p76ShotGameRef,patch);return true}catch(e){alert('No se pudo actualizar el reloj: '+e.message);return false}}
-$('p76Possession').textContent='⇄ POSESIÓN';
+const possessionButton=$('p76Possession');
+possessionButton.textContent='Posesión';
+const possessionStatus=document.createElement('div');
+possessionStatus.id='p76PossessionStatus';
+const teamLabel=side=>side==='home'?'Local':side==='away'?'Visita':'—';
+function renderPossession(current){
+ if(possessionStatus.previousElementSibling!==possessionButton)possessionButton.after(possessionStatus);
+ const label='Balón · '+teamLabel(current.ballControlTeam)+'\nSaque · '+
+  teamLabel(current.throwInTeam)+(current.alternatingThrowIn?' (alterno)':'')+'\nFlecha · '+teamLabel(current.possession);
+ if(possessionStatus.textContent!==label)possessionStatus.textContent=label;
+}
+function possessionPatch(current,action,now){
+ if(current.breakActive||current.p76PeriodClosed||current.shotClockPendingAt)return;
+ const side=action.endsWith('Home')?'home':'away';
+ const validSide=value=>value==='home'||value==='away';
+ const controlPatch=team=>{
+  const running=current.clockRunning&&Number(current.clockEndAt)>now;
+  return {ballControlTeam:team,throwInTeam:'none',alternatingThrowIn:false,shotClockSide:team,
+   shotClockSeconds:24,shotClockRunning:running,shotClockEndAt:running?now+24000:null,
+   shotClockResumeOnMainStart:!running&&Number(current.clockSeconds)>0,
+   shotClockExpiredUntil:null,shotClockExpiredSide:null};
+ };
+ const throwPatch=(team,alternating)=>({ballControlTeam:'none',throwInTeam:team,alternatingThrowIn:alternating,
+  shotClockSeconds:p76Remain(current.shotClockRunning,current.shotClockEndAt,current.shotClockSeconds??24),
+  shotClockRunning:false,shotClockEndAt:null,shotClockResumeOnMainStart:false});
+ switch(action){
+ case 'jumpHome':case 'jumpAway':
+  if(Number(current.q??1)!==1||validSide(current.possession))return;
+  return {...controlPatch(side),possession:p76Other(side)};
+ case 'stealHome':case 'stealAway':
+  if(current.alternatingThrowIn)return;
+  return controlPatch(side);
+ case 'throwHome':case 'throwAway':
+  if(current.alternatingThrowIn)return;
+  return throwPatch(side,false);
+ case 'alternate':
+  if(!validSide(current.possession)||current.alternatingThrowIn)return;
+  return throwPatch(current.possession,true);
+ case 'complete':case 'violation':
+  if(!current.alternatingThrowIn||!validSide(current.throwInTeam)||current.throwInTeam!==current.possession)return;
+  return action==='complete'
+   ?{...controlPatch(current.throwInTeam),possession:p76Other(current.possession)}
+   :{...throwPatch(p76Other(current.throwInTeam),false),possession:p76Other(current.possession)};
+ }
+}
 function expiredShotState(current,now){
  if(current.breakActive)return;
  const legacySide=current.shotClockExpiredSide;
@@ -2057,7 +2109,10 @@ function resolveExpiredShot(current,choice){
  if(!current.shotClockPendingAt||!['home','away'].includes(side))return;
  const seconds={offensive:14,defensive:24,basket:24,violationBack:24,violationFront:14}[choice];
  if(!Number.isInteger(seconds))return;
- return {shotClockPendingAt:null,shotClockPendingSide:null,shotClockSide:choice==='offensive'?side:p76Other(side),
+ const nextSide=choice==='offensive'?side:p76Other(side);
+ const throwIn=['basket','violationBack','violationFront'].includes(choice);
+ return {shotClockPendingAt:null,shotClockPendingSide:null,shotClockSide:nextSide,
+  ballControlTeam:throwIn?'none':nextSide,throwInTeam:throwIn?nextSide:'none',alternatingThrowIn:false,
   shotClockSeconds:seconds,shotClockRunning:false,shotClockEndAt:null,
   shotClockResumeOnMainStart:Number(current.clockSeconds)>0,shotClockZeroHandled:false,
   shotClockExpiredUntil:null,shotClockExpiredSide:null};
@@ -2083,13 +2138,29 @@ async function resolveShotDialog(){
 $('p76ShotSwitch').onclick=()=>{
  if(periodGame?.shotClockPendingAt)return resolveShotDialog();
  const now=Date.now(),running=!!p76ShotData.shotClockRunning&&p76PeriodRemaining()>0;
- return p76ShotWrite({shotClockSide:p76Other(p76ShotData.shotClockSide||p76ShotData.possession),shotClockSeconds:24,
+ const side=p76Other(currentBallSide(p76ShotData));
+ return p76ShotWrite({shotClockSide:side,ballControlTeam:side,throwInTeam:'none',alternatingThrowIn:false,shotClockSeconds:24,
   shotClockRunning:running,shotClockEndAt:running?now+24000:null,shotClockZeroHandled:false,shotClockExpiredSide:null,shotClockExpiredUntil:null});
 };
-$('p76Possession').onclick=()=>p76ShotWrite({possession:p76Other(p76ShotData.possession)});
+possessionButton.onclick=async()=>{
+ if(!user||!periodMatchId||!periodGame)return;
+ const matchId=periodMatchId,period=window.p76Timing.periodKey(periodGame);
+ const detail=possessionStatus.textContent.replaceAll('\n',' · ');
+ try{
+  if(!await confirmMatch('Posesión y control','Aplicar',detail,false,false,true)||!user)return;
+  const action=$('p76PossessionChoice').value;
+  const result=await runTransaction(p76ShotGameRef,current=>{
+   if(!current||periodMatchId!==matchId||window.p76Timing.periodKey(current)!==period||
+    (current.p76PeriodMatchId&&current.p76PeriodMatchId!==matchId))return;
+   const patch=possessionPatch(current,action,Date.now());
+   return patch?{...current,...patch}:undefined;
+  },{applyLocally:false});
+  if(!result.committed)showMatchNotice('Acción no disponible para la posesión actual.',true);
+ }catch(error){console.error(error);showMatchNotice('No se pudo actualizar la posesión.',true);}
+};
 // 24 cambia de equipo; 14 conserva el equipo actual. Ambos quedan en espera.
-$('p76Shot24').onclick=()=>{const now=Date.now();const running=!!p76ShotData.clockRunning&&p76PeriodRemaining()>0;const side=p76Other(p76ShotData.shotClockSide||p76ShotData.possession);return p76ShotWrite({shotClockSide:side,shotClockSeconds:24,shotClockRunning:running,shotClockEndAt:running?now+24000:null,shotClockResumeOnMainStart:!running,shotClockZeroHandled:false,shotClockExpiredSide:null,shotClockExpiredUntil:null});};
-$('p76Shot14').onclick=()=>{const now=Date.now();const running=!!p76ShotData.clockRunning&&p76PeriodRemaining()>0;const side=(p76ShotData.shotClockSide||p76ShotData.possession)==='none'?'home':(p76ShotData.shotClockSide||p76ShotData.possession);return p76ShotWrite({shotClockSide:side,shotClockSeconds:14,shotClockRunning:running,shotClockEndAt:running?now+14000:null,shotClockResumeOnMainStart:!running,shotClockZeroHandled:false,shotClockExpiredSide:null,shotClockExpiredUntil:null});};
+$('p76Shot24').onclick=()=>{const now=Date.now();const running=!!p76ShotData.clockRunning&&p76PeriodRemaining()>0;const side=p76Other(currentBallSide(p76ShotData));return p76ShotWrite({shotClockSide:side,ballControlTeam:side,throwInTeam:'none',alternatingThrowIn:false,shotClockSeconds:24,shotClockRunning:running,shotClockEndAt:running?now+24000:null,shotClockResumeOnMainStart:!running,shotClockZeroHandled:false,shotClockExpiredSide:null,shotClockExpiredUntil:null});};
+$('p76Shot14').onclick=()=>{const now=Date.now();const running=!!p76ShotData.clockRunning&&p76PeriodRemaining()>0;const side=(currentBallSide(p76ShotData))==='none'?'home':(currentBallSide(p76ShotData));return p76ShotWrite({shotClockSide:side,shotClockSeconds:14,shotClockRunning:running,shotClockEndAt:running?now+14000:null,shotClockResumeOnMainStart:!running,shotClockZeroHandled:false,shotClockExpiredSide:null,shotClockExpiredUntil:null});};
 // Los controles 24/14 son independientes: no inician ni detienen el reloj del partido.
 // PAUSAR TODO congela ambos relojes en Firebase en una sola actualización.
 // Reanudar recupera únicamente el contador de 24/14 que estaba activo.
@@ -2115,9 +2186,10 @@ $('p76PauseAll').onclick=async()=>{
   }
  }catch(e){alert('No se pudo pausar/reanudar: '+e.message)}finally{p76PauseAllBusy=false;btn.disabled=false}
 };
-onValue(p76ShotGameRef,snap=>{const d=snap.val()||{};p76ShotData={...p76ShotData,...d};const btn=$('p76PauseAll');if(btn){const paused=!d.clockRunning;btn.textContent=paused?(d.p76FirstClockStarted===false?'▶ INICIAR RELOJ':'▶ REANUDAR TODO'):'⏸ PAUSAR TODO';btn.classList.toggle('p76-paused',paused);btn.setAttribute('aria-pressed',String(paused));}});
+onValue(p76ShotGameRef,snap=>{const d=snap.val()||{};p76ShotData=d;renderPossession(d);const btn=$('p76PauseAll');if(btn){const paused=!d.clockRunning;btn.textContent=paused?(d.p76FirstClockStarted===false?'▶ INICIAR RELOJ':'▶ REANUDAR TODO'):'⏸ PAUSAR TODO';btn.classList.toggle('p76-paused',paused);btn.setAttribute('aria-pressed',String(paused));}});
 let p76EndPending=false;
 setInterval(async()=>{
+ if(possessionStatus.previousElementSibling!==possessionButton)renderPossession(p76ShotData);
  const out=$('p76ShotReadout');if(out)out.textContent=String(p76ShotRemaining());
  if(!user||p76EndPending)return;
  const periodZero=p76ShotData.clockRunning&&p76ShotData.clockEndAt&&Date.now()>=Number(p76ShotData.clockEndAt);
@@ -4225,7 +4297,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #p76MatchDialog p { margin: 0 0 9px; font-size: 14px; }
 #p76MatchDialog p:empty, #p76MatchNotice:empty, #p76AdministrativeFields[hidden], #p76ShotResolutionField[hidden] { display: none; }
 #p76ShotResolutionField { display:grid;gap:4px;margin-bottom:8px;font-size:13px; }
-#p76ShotResolution { min-width:0;width:100%; }
+#p76ShotResolution, #p76PossessionChoice { min-width:0;width:100%; }
+#p76PossessionField[hidden] { display:none; }
+#p76PossessionField { display:grid;gap:4px;margin-bottom:8px;font-size:13px; }
+#controls #p76PossessionStatus { color:#d2e5f3;font-size:9px;line-height:1.15;white-space:pre-line;text-align:left; }
 #controls #p76ShotSwitch.p76-shot-pending, #controls #p76PartidoPreview .p76-shot-pending {
  background:#ffba47!important;color:#071827!important;border-color:#ffd78a!important;
 }
