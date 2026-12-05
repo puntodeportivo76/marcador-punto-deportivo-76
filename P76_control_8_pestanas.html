@@ -1142,6 +1142,12 @@ html,body{overflow-x:hidden!important}
 <style id="p76-v91-status">#controls #v10TeamStatus{font-size:12px!important;font-weight:700!important;min-height:17px!important;color:#fff!important;white-space:normal!important}#controls #v10CatalogSave:disabled{background:#d4d7db!important;color:#4c5560!important;opacity:1!important}</style><style id="p76-v92-logo-visible">#controls img#p76lmLogoHome,#controls img#p76lmLogoAway{object-fit:contain!important;max-width:100%!important;max-height:100%!important;visibility:visible!important;opacity:1!important}</style></head>
 <style>
 #p76TimingBreakDisplay{background:#168348;color:#fff;padding:12px;text-align:center;font-size:clamp(18px,4vw,42px);font-weight:800}
+#controls #p76TimingBreakDisplay:not([hidden]){
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;
+ padding:3px 7px;margin-bottom:3px;border-radius:6px;font-size:12px;text-align:left;
+}
+#controls #p76TimingBreakDisplay button{min-height:26px;font-size:11px;padding:3px 7px;color:#071827}
+#controls #p76TimingBreakDisplay [hidden]{display:none!important}
 html.p76OverlayMode #p76TimingBreakDisplay:not([hidden]){position:fixed;inset:0;z-index:99999;display:grid;place-items:center}
 
 </style>
@@ -1272,7 +1278,7 @@ function timingConfig(raw={}, fallback=600){
   halftime:validSeconds(raw.halftime,0)?raw.halftime:defaults.halftime,
   overtime:validSeconds(raw.overtime,1)?raw.overtime:defaults.overtime};
 }
-const clearBreak={breakActive:false,breakEndAt:null,breakAfterPeriod:null,breakDurationSeconds:0,breakPaused:false,breakPausedSeconds:0};
+const clearBreak={breakActive:false,breakEndAt:null,breakAfterPeriod:null,breakDurationSeconds:0,breakPaused:false,breakPausedSeconds:0,breakPausedMs:null};
 const stopClocks={clockRunning:false,clockEndAt:null,shotClockSeconds:24,shotClockRunning:false,shotClockEndAt:null,
  shotClockResumeOnMainStart:false,shotClockZeroHandled:false,shotClockExpiredUntil:null,shotClockExpiredSide:null};
 function preparePeriod(q,duration){
@@ -1281,7 +1287,7 @@ function preparePeriod(q,duration){
 }
 function nextTimedState(current,now){
  if(current.breakActive){
-  if(!current.breakEndAt||now<current.breakEndAt)return;
+  if(current.breakPaused||!current.breakEndAt||now<current.breakEndAt)return;
   const saved=Number(current.p76PeriodDurationSeconds);
   const timing=timingConfig(current.p76MatchTiming,validSeconds(saved,1)?saved:600);
   return preparePeriod(Number(current.breakAfterPeriod)+1,timing.period);
@@ -1321,16 +1327,45 @@ function confirmedPeriodState(current,now,action){
  }
  return {p76PeriodClosed:true,p76PeriodResults:results,periodExpiredUntil:null};
 }
-window.p76Timing={timingConfig,nextTimedState,periodKey,canClosePeriod,canPrepareOvertime,confirmedPeriodState};
+function breakRemainingMs(current,now){
+ return Math.max(0,current.breakPaused
+  ?Number(current.breakPausedMs??(Number(current.breakPausedSeconds)||0)*1000)
+  :(Number(current.breakEndAt)||0)-now);
+}
+function breakClockChange(current,now,pause){
+ if(!current.breakActive||Boolean(current.breakPaused)===pause)return;
+ const remaining=breakRemainingMs(current,now);
+ if(!remaining)return;
+ return pause
+  ?{breakEndAt:null,breakPaused:true,breakPausedMs:remaining,breakPausedSeconds:Math.ceil(remaining/1000)}
+  :{breakEndAt:now+remaining,breakPaused:false,breakPausedMs:null,breakPausedSeconds:0};
+}
+window.p76Timing={timingConfig,nextTimedState,periodKey,canClosePeriod,canPrepareOvertime,confirmedPeriodState,breakClockChange};
 const breakDisplay=document.createElement("div");
 breakDisplay.id="p76TimingBreakDisplay";
 breakDisplay.hidden=true;
-if(control)document.getElementById("remotePanel").prepend(breakDisplay);
-else document.body.append(breakDisplay);
+const breakLabel=document.createElement("span");
+breakDisplay.append(breakLabel);
+const pauseBreak=document.getElementById("p76BreakPause");
+const resumeBreak=document.getElementById("p76BreakResume");
+pauseBreak.textContent="Pausar descanso";
+resumeBreak.textContent="Reanudar descanso";
+if(control){
+ breakDisplay.append(pauseBreak,resumeBreak);
+ document.getElementById("remotePanel").prepend(breakDisplay);
+}else document.body.append(breakDisplay);
 function renderTimingBreak(){
- const seconds=Math.max(0,Math.ceil((Number(state.breakEndAt)-Date.now())/1000))||0;
- breakDisplay.hidden=!state.breakActive||seconds===0;
- if(!breakDisplay.hidden)breakDisplay.textContent=(Number(state.breakAfterPeriod)===2?"MEDIO TIEMPO":"DESCANSO")+" · "+fmt(seconds);
+ breakDisplay.hidden=!state.breakActive;
+ if(breakDisplay.hidden)return;
+ const after=Number(state.breakAfterPeriod);
+ const seconds=Math.ceil(breakRemainingMs(state,Date.now())/1000);
+ const type=after===2?"MEDIO TIEMPO":"DESCANSO";
+ const status=state.breakPaused?" · En pausa":"";
+ const score=control?"":" · "+Number(state.homeScore??0)+"–"+Number(state.awayScore??0);
+ const label=type+" · "+fmt(seconds)+status+" · Próximo "+(after+1)+"Q"+score;
+ if(breakLabel.textContent!==label)breakLabel.textContent=label;
+ pauseBreak.hidden=state.breakPaused===true;
+ resumeBreak.hidden=!state.breakPaused;
 }
 setInterval(renderTimingBreak,250);
 let authUser=null;
@@ -1675,7 +1710,7 @@ $('p76StartMatch').onclick=async()=>{
    shotClockResumeOnMainStart:false,shotClockSide:'none',
    shotClockZeroHandled:false,shotClockExpiredUntil:null,
    shotClockExpiredSide:null,periodExpiredUntil:null,p76ClearedAfterFinish:false,
-   breakEndAt:null,breakPausedSeconds:0,breakPaused:false,
+   breakEndAt:null,breakPausedSeconds:0,breakPausedMs:null,breakPaused:false,
    breakAfterPeriod:null,breakDurationSeconds:0,breakActive:false
   };
   Object.entries(initialGame).forEach(([key,value])=>{updates[`marcador/${key}`]=value});
@@ -1830,10 +1865,20 @@ onValue(p76BreakConfigRef,s=>{const v=s.val()||{};p76BreakConfig={...p76BreakCon
 function p76ApplyBreak(input,key){const n=Number($(input).value);if(!Number.isInteger(n)||n<0||n>3600){alert('Ingresa segundos entre 0 y 3600.');return;}if(!user){alert('Inicia sesión.');return;}update(p76BreakConfigRef,{[key]:n}).then(()=>$('p76BreakStatus').textContent='Guardado').catch(e=>alert('No se pudo guardar el descanso: '+e.message));}
 $('p76ApplyBreak13').onclick=()=>p76ApplyBreak('p76Break13','q13');
 $('p76ApplyBreak2').onclick=()=>p76ApplyBreak('p76Break2','q2');
-// El descanso se guarda con marca temporal absoluta para sincronizar todas las pantallas.
-// Pausar conserva los segundos pendientes; continuar reconstruye la marca temporal.
-$('p76BreakPause').onclick=()=>{const s=p76ShotData,now=Date.now(),end=Number(s.breakEndAt)||0;if(!end||end<=now)return;const remaining=Math.max(0,Math.ceil((end-now)/1000));p76ShotWrite({breakEndAt:null,breakPausedSeconds:remaining,breakPaused:true}).then(ok=>{if(ok)$('p76BreakStatus').textContent='Descanso pausado: '+remaining+' s';});};
-$('p76BreakResume').onclick=()=>{const s=p76ShotData,remaining=Math.max(0,Number(s.breakPausedSeconds)||0);if(!s.breakPaused||remaining<=0)return alert('No hay descanso pausado.');p76ShotWrite({breakEndAt:Date.now()+remaining*1000,breakPausedSeconds:null,breakPaused:false}).then(ok=>{if(ok)$('p76BreakStatus').textContent='Descanso reanudado';});};
+// La transacción conserva el tiempo exacto y evita accionar un descanso que ya terminó.
+async function changeBreakClock(pause){
+ if(!user||!periodMatchId||!periodGame?.breakActive)return;
+ const matchId=periodMatchId,after=periodGame.breakAfterPeriod;
+ try{
+  await runTransaction(p76ShotGameRef,current=>{
+   if(!current||current.p76PeriodMatchId!==matchId||current.breakAfterPeriod!==after)return;
+   const patch=window.p76Timing.breakClockChange(current,Date.now(),pause);
+   return patch?{...current,...patch}:undefined;
+  },{applyLocally:false});
+ }catch(error){console.error(error);showMatchNotice('No se pudo actualizar el descanso.',true);}
+}
+$('p76BreakPause').onclick=()=>changeBreakClock(true);
+$('p76BreakResume').onclick=()=>changeBreakClock(false);
 $('p76BreakStop').onclick=async()=>{
  const btn=$('p76BreakStop');btn.disabled=true;
  try{
