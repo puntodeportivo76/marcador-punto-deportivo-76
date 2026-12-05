@@ -1142,11 +1142,13 @@ html,body{overflow-x:hidden!important}
 <style id="p76-v91-status">#controls #v10TeamStatus{font-size:12px!important;font-weight:700!important;min-height:17px!important;color:#fff!important;white-space:normal!important}#controls #v10CatalogSave:disabled{background:#d4d7db!important;color:#4c5560!important;opacity:1!important}</style><style id="p76-v92-logo-visible">#controls img#p76lmLogoHome,#controls img#p76lmLogoAway{object-fit:contain!important;max-width:100%!important;max-height:100%!important;visibility:visible!important;opacity:1!important}</style></head>
 <style>
 #p76TimingBreakDisplay{background:#168348;color:#fff;padding:12px;text-align:center;font-size:clamp(18px,4vw,42px);font-weight:800}
+#controls #p76PartidoPreview{position:relative}
 #controls #p76TimingBreakDisplay:not([hidden]){
- display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;
- padding:3px 7px;margin-bottom:3px;border-radius:6px;font-size:12px;text-align:left;
+ position:absolute;inset:4px;z-index:2;box-sizing:border-box;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+ padding:6px;border-radius:6px;font-size:clamp(12px,2vw,20px);text-align:center;
 }
-#controls #p76TimingBreakDisplay button{min-height:26px;font-size:11px;padding:3px 7px;color:#071827}
+#controls #p76TimingBreakDisplay button{min-height:30px;font-size:12px;padding:4px 9px;color:#071827}
 #controls #p76TimingBreakDisplay [hidden]{display:none!important}
 html.p76OverlayMode #p76TimingBreakDisplay:not([hidden]){position:fixed;inset:0;z-index:99999;display:grid;place-items:center}
 
@@ -1350,18 +1352,21 @@ const pauseBreak=document.getElementById("p76BreakPause");
 const resumeBreak=document.getElementById("p76BreakResume");
 pauseBreak.textContent="Pausar descanso";
 resumeBreak.textContent="Reanudar descanso";
-if(control){
- breakDisplay.append(pauseBreak,resumeBreak);
- document.getElementById("remotePanel").prepend(breakDisplay);
-}else document.body.append(breakDisplay);
+if(control)breakDisplay.append(pauseBreak,resumeBreak);
+else document.body.append(breakDisplay);
 function renderTimingBreak(){
+ if(control&&!breakDisplay.isConnected){
+  const preview=document.getElementById("p76PartidoPreview");
+  if(!preview)return;
+  preview.append(breakDisplay);
+ }
  breakDisplay.hidden=!state.breakActive;
  if(breakDisplay.hidden)return;
  const after=Number(state.breakAfterPeriod);
  const seconds=Math.ceil(breakRemainingMs(state,Date.now())/1000);
  const type=after===2?"MEDIO TIEMPO":"DESCANSO";
  const status=state.breakPaused?" · En pausa":"";
- const score=control?"":" · "+Number(state.homeScore??0)+"–"+Number(state.awayScore??0);
+ const score=" · "+Number(state.homeScore??0)+"–"+Number(state.awayScore??0);
  const label=type+" · "+fmt(seconds)+status+" · Próximo "+(after+1)+"Q"+score;
  if(breakLabel.textContent!==label)breakLabel.textContent=label;
  pauseBreak.hidden=state.breakPaused===true;
