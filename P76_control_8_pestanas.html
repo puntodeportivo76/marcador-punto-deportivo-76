@@ -1391,8 +1391,10 @@ function confirmedPeriodState(current,now,action){
  if(!canClosePeriod(current))return;
  const key=periodKey(current);
  if(current.p76PeriodResults?.[key])return;
+ const previous=Object.values(current.p76PeriodResults||{}).sort((a,b)=>b.closedAt-a.closedAt)[0];
+ const homeScore=Number(current.homeScore??0),awayScore=Number(current.awayScore??0);
  const results={...current.p76PeriodResults,[key]:{
-  homeScore:Number(current.homeScore??0),awayScore:Number(current.awayScore??0),closedAt:now
+  homeScore,awayScore,homePoints:homeScore-Number(previous?.homeScore??0),awayPoints:awayScore-Number(previous?.awayScore??0),closedAt:now
  }};
  const q=Number(current.q??1);
  if(q>=1&&q<=3){
@@ -1656,8 +1658,6 @@ async function undoCollectiveFoul(side){
   window.p76FoulFeedback("No se pudo corregir la falta.",true);
  }
 }
-const scoreWrites=new WeakMap();
-window.p76ScoreWriteFor=event=>scoreWrites.get(event);
 function basketPatch(game,side,points,now){
  const key=side+"Score";
  const patch={[key]:(Number(game[key])||0)+points};
@@ -1667,23 +1667,58 @@ function basketPatch(game,side,points,now){
  const shot=shotClockMs(game,now);
  return {...patch,...clockFields(remaining),...shotClockFields(shot),shotClockResumeOnMainStart:!!game.shotClockRunning&&shot>0};
 }
+function playerPoints(stat={}){
+ return (Number(stat.ft)||0)+2*(Number(stat.two)||0)+3*(Number(stat.three)||0)+(Number(stat.pointsAdjustment)||0);
+}
 async function recordBasket(side,points){
- if(!authUser)return false;
- const recordedAt=clockNow();
+ if(!authUser||!state.p76PeriodMatchId)return;
+ const matchId=state.p76PeriodMatchId,period=periodKey(state),recordedAt=clockNow();
+ const picker=$(side==="home"?"v5HomePlayer":"v5AwayPlayer");
+ const playerId=picker?.dataset.match===matchId?picker.value:"";
+ const eventId=push(ref(db,"p76Jugadores")).key;
+ const key=side+"Score",statKey={1:"ft",2:"two",3:"three"}[points];
  try{
-  const result=await runTransaction(gameRef,current=>current?{...current,...basketPatch(current,side,points,recordedAt)}:undefined,{applyLocally:false});
-  return result.committed;
+  const result=await runTransaction(ref(db),root=>{
+   if(root===null)return null;
+   const game=root.marcador,players=root.p76Jugadores;
+   if(!game||game.p76PeriodMatchId!==matchId||players?.partidoActual?.id!==matchId
+    ||!players.partidoActual.started||periodKey(game)!==period||game.breakActive||game.p76PeriodClosed)return;
+   if(points<0&&!(Number(game[key])>0))return;
+   const all=players.estadisticas??={};
+   const match=all[matchId]??={};
+   const team=match[side]??={};
+   const ledger=team.__team??={};
+   const events=ledger.scoreEvents??={};
+   if(events[eventId])return;
+   let assigned="";
+   if(playerId){
+    const roster=players.nominas?.[matchId]?.[side]?.players||[];
+    if(!Object.values(roster).some(player=>player?.id===playerId))return;
+    const stat=team[playerId]??={};
+    if(points>0&&Number(stat.fouls)>=5)return;
+    if(points>0){
+     stat[statKey]=(Number(stat[statKey])||0)+1;
+     assigned=playerId;
+    }else if(playerPoints(stat)>0){
+     stat.pointsAdjustment=(Number(stat.pointsAdjustment)||0)-1;
+     assigned=playerId;
+    }
+   }
+   events[eventId]={points,side,period,clockMs:mainClockMs(game,recordedAt),recordedAt,...(assigned?{playerId:assigned}:{})};
+   Object.assign(game,points>0?basketPatch(game,side,points,recordedAt):{[key]:Number(game[key])-1});
+   return root;
+  },{applyLocally:false});
+  if(!result.committed||!result.snapshot.exists())window.p76FoulFeedback("No se registró el puntaje. Revisa el período y la jugadora.",true);
  }catch(error){
-  console.error("P76 canasta:",error);
-  if(control)authMessage.textContent="No se pudo registrar la canasta.";
-  return false;
+  console.error("P76 puntuación:",error);
+  window.p76FoulFeedback("No se pudo guardar el puntaje.",true);
  }
 }
 if(control){
  $("hi").oninput=()=>editH=true;$("ai").oninput=()=>editA=true;$("ci").oninput=()=>editC=true;$("hc").oninput=()=>save({...state,homeColor:$("hc").value});$("ac").oninput=()=>save({...state,awayColor:$("ac").value});
- $("hm").onclick=()=>save({homeScore:Math.max(0,(state.homeScore||0)-1)});$("h1").onclick=event=>scoreWrites.set(event,recordBasket("home",1));$("h2").onclick=event=>scoreWrites.set(event,recordBasket("home",2));$("h3").onclick=event=>scoreWrites.set(event,recordBasket("home",3));
- $("am").onclick=()=>save({awayScore:Math.max(0,(state.awayScore||0)-1)});$("a1").onclick=event=>scoreWrites.set(event,recordBasket("away",1));$("a2").onclick=event=>scoreWrites.set(event,recordBasket("away",2));$("a3").onclick=event=>scoreWrites.set(event,recordBasket("away",3));
- $("hfm").onclick=()=>undoCollectiveFoul("home");$("hf").onclick=event=>scoreWrites.set(event,registerCollectiveFoul("home"));$("afm").onclick=()=>undoCollectiveFoul("away");$("af").onclick=event=>scoreWrites.set(event,registerCollectiveFoul("away"));
+ $("hm").onclick=()=>recordBasket("home",-1);$("h1").onclick=()=>recordBasket("home",1);$("h2").onclick=()=>recordBasket("home",2);$("h3").onclick=()=>recordBasket("home",3);
+ $("am").onclick=()=>recordBasket("away",-1);$("a1").onclick=()=>recordBasket("away",1);$("a2").onclick=()=>recordBasket("away",2);$("a3").onclick=()=>recordBasket("away",3);
+ $("hfm").onclick=()=>undoCollectiveFoul("home");$("hf").onclick=()=>registerCollectiveFoul("home");$("afm").onclick=()=>undoCollectiveFoul("away");$("af").onclick=()=>registerCollectiveFoul("away");
  async function loadLogo(input,key){const f=input.files&&input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),max=160,scale=Math.min(1,max/Math.max(im.width,im.height));c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));const x=c.getContext("2d");x.fillStyle="#ffffff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);save({...state,[key]:c.toDataURL("image/jpeg",.82)})};im.src=r.result};r.readAsDataURL(f)}
  
  $("sc").onclick=()=>{const seconds=parseClock($("ci").value);if(seconds===null){alert("Usa MM:SS");return}editC=false;save({...state,...clockFields(seconds*1000)});};
@@ -2471,6 +2506,29 @@ async function p76RenderStats(){
   }
   if(!list.length)body.innerHTML='<tr><td colspan="7">No se encontró una nómina ni un catálogo para este equipo. Revisa el nombre y categoría en Equipos / Jugadores.</td></tr>';
   const tr=document.createElement('tr');['','TOTAL',totals.ft,totals.two,totals.three,totals.pts,totals.fouls].forEach(x=>addCell(tr,x));foot.replaceChildren(tr);
+  if(finished?.id||current.started){
+   const live=finished?.id?finished:(await get(ref(db,'marcador'))).val()||{};
+   if(request!==p76StatsRequest)return;
+   const score=Number(live[team+'Score'])||0;
+   const unassigned=document.createElement('tr');
+   ['', 'Sin jugadora asignada','','','',score-totals.pts,''].forEach(value=>addCell(unassigned,value));
+   const teamTotal=document.createElement('tr');
+   ['', 'Total equipo','','','',score,''].forEach(value=>addCell(teamTotal,value));
+   foot.append(unassigned,teamTotal);
+   let previousHome=0,previousAway=0;
+   const results=Object.entries(live.periodResults||live.p76PeriodResults||{}).sort((a,b)=>a[1].closedAt-b[1].closedAt);
+   if(results.length){
+    const partials=results.map(([period,row])=>{
+     const home=row.homePoints??row.homeScore-previousHome;
+     const away=row.awayPoints??row.awayScore-previousAway;
+     previousHome=row.homeScore;previousAway=row.awayScore;
+     return period+' '+home+'–'+away;
+    });
+    const row=document.createElement('tr'),cell=document.createElement('td');
+    cell.colSpan=7;cell.textContent='Parciales Local–Visita · '+partials.join(' · ');
+    row.append(cell);foot.append(row);
+   }
+  }
   if(errors.length)msg.textContent+=' · Algunas consultas Firebase fallaron: '+errors.join('; ');
   if(finished?.homeScore!=null&&finished.awayScore!=null){
    const label=administrativeKinds[finished.closeKind]||'Resultado final';
@@ -2595,55 +2653,6 @@ async function v5LoadPlayers(){
  }
 }
 
-for(const [id,side,key,points] of [
- ['h1','home','ft',1],['h2','home','two',2],['h3','home','three',3],
- ['a1','away','ft',1],['a2','away','two',2],['a3','away','three',3]]){
- const b=$(id);if(!b)continue;
- b.addEventListener('click',async event=>{
-  const select=$(side==='home'?'v5HomePlayer':'v5AwayPlayer');
-  if(!user||!select?.value||select.dataset.started!=='true')return;
-  const mid=select.dataset.match,playerId=select.value;
-  if(!await window.p76ScoreWriteFor(event))return;
-  try{
-   await runTransaction(ref(db,`p76Jugadores/estadisticas/${mid}/${side}/${playerId}/${key}`),n=>(Number(n)||0)+1);
-   // Scoreboard is already updated by its own button; avoid duplicate manual sync.
-   // No se sincronizan totales: el botón original ya actualizó el marcador.
-   if(document.querySelector('#p76Tabs button[data-tab="8"]')?.classList.contains('active'))await p76RenderStats();
-  }catch(e){console.warn('Marcador actualizado pero estadística individual no guardada',e);alert('El marcador se actualizó, pero no se guardó la estadística individual: '+e.message)}
- });
-}
-// v17: registrar correcciones negativas individuales sin duplicar cambios del marcador.
-// Los botones originales ya modifican el marcador; esta lógica solo toca estadisticas.
-for(const [buttonId,teamSide,kind] of [
- ['hm','home','points'],['am','away','points']
-]){
- const button=$(buttonId);
- if(!button)continue;
- button.addEventListener('click',async()=>{
-  const picker=$(teamSide==='home'?'v5HomePlayer':'v5AwayPlayer');
-  if(!user||!picker?.value||picker.dataset.started!=='true')return;
-  const playerId=picker.value,mid=picker.dataset.match;
-  if(!mid)return;
-  try{
-   const target=ref(db,`p76Jugadores/estadisticas/${mid}/${teamSide}/${playerId}`);
-   const result=await runTransaction(target,current=>{
-    const st=current&&typeof current==='object'?{...current}:{};
-    if(kind==='fouls'){
-     st.fouls=Math.max(0,(Number(st.fouls)||0)-1);
-    }else{
-     const scored=(Number(st.ft)||0)+2*(Number(st.two)||0)+3*(Number(st.three)||0)+(Number(st.pointsAdjustment)||0);
-     if(scored>0)st.pointsAdjustment=(Number(st.pointsAdjustment)||0)-1;
-    }
-    return st;
-   });
-   if(!result.committed)console.warn('Corrección individual no confirmada',buttonId);
-   if(document.querySelector('#p76Tabs button[data-tab="8"]')?.classList.contains('active'))await p76RenderStats();
-  }catch(error){
-   console.error('No se pudo descontar la estadística individual',error);
-   alert('El marcador puede haber cambiado, pero no se guardó el descuento individual: '+error.message);
-  }
- });
-}
 for(const id of ['v5HomePlayer','v5AwayPlayer'])$(id)?.addEventListener('focus',()=>v5LoadPlayers().catch(console.warn));
 document.querySelector('#p76Tabs button[data-tab="1"]')?.addEventListener('click',()=>v5LoadPlayers().catch(console.warn));
 onAuthStateChanged(auth,u=>{if(u)v5LoadPlayers().catch(console.warn)});
