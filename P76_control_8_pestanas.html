@@ -1331,14 +1331,34 @@ function timingConfig(raw={}, fallback=600){
 const clearBreak={breakActive:false,breakEndAt:null,breakAfterPeriod:null,breakDurationSeconds:0,breakPaused:false,breakPausedSeconds:0,breakPausedMs:null};
 const stopClocks={clockRunning:false,clockEndAt:null,shotClockRemainingMs:24000,shotClockSeconds:24,shotClockRunning:false,shotClockEndAt:null,
  shotClockResumeOnMainStart:false,shotClockZeroHandled:false,shotClockExpiredUntil:null,shotClockExpiredSide:null,shotClockPendingAt:null,shotClockPendingSide:null};
-function preparePeriod(q,duration){
+function preparePeriod(q,duration,current={}){
  return {...stopClocks,...clearBreak,q,...clockFields(duration*1000),periodExpiredUntil:null,p76PeriodClosed:false,
   ballControlTeam:"none",throwInTeam:"none",alternatingThrowIn:false,shotClockSide:"none",
-  homeFouls:0,awayFouls:0,homeTimeouts:0,awayTimeouts:0};
+  homeFouls:0,awayFouls:0,
+  homeTimeouts:q===2||q===4?current.homeTimeouts??0:0,
+  awayTimeouts:q===2||q===4?current.awayTimeouts??0:0,...clearTimeoutState};
 }
 const nextOvertimeNumber=current=>current.q==="EX"?(Number(current.overtimeNumber)||1)+1:1;
 const isOvertimeBreak=after=>Number(after)===4||after==="EX";
-const timeoutLimit=current=>current.q==="EX"?1:2;
+const clearTimeoutState={timeoutEndAt:null,timeoutTeam:null,timeoutDurationSeconds:null,homeTimeoutRequest:null,awayTimeoutRequest:null,homeLateTimeouts:null,awayLateTimeouts:null};
+const timeoutLimit=current=>current.q==="EX"?1:Number(current.q)>=3?3:2;
+function inLateFourth(game,now){
+ return Number(game.q)===4&&mainClockMs(game,now)<=120000;
+}
+function timeoutBalance(game,side,now){
+ const remaining=Math.max(0,timeoutLimit(game)-(Number(game[side+"Timeouts"])||0));
+ return inLateFourth(game,now)?Math.min(remaining,Math.max(0,2-(Number(game[side+"LateTimeouts"])||0))):remaining;
+}
+function timeoutAction(game,side,action,now,duration){
+ const request=side+"TimeoutRequest",used=side+"Timeouts",late=side+"LateTimeouts";
+ if(action==="cancel")return game[request]?{[request]:null}:undefined;
+ if(game.breakActive||game.p76PeriodClosed||mainClockMs(game,now)<=0||!timeoutBalance(game,side,now))return;
+ if(action==="request")return game[request]?undefined:{[request]:true};
+ if(!game[request]||game.clockRunning||game.shotClockRunning||game.shotClockPendingAt||Number(game.timeoutEndAt)>now)return;
+ return {[request]:null,[used]:(Number(game[used])||0)+1,
+  [late]:inLateFourth(game,now)?(Number(game[late])||0)+1:game[late]??null,
+  timeoutEndAt:now+duration*1000,timeoutTeam:side,timeoutDurationSeconds:duration};
+}
 function nextTimedState(current,now){
  if(current.breakActive){
   if(current.breakPaused||!current.breakEndAt||now<current.breakEndAt)return;
@@ -1349,7 +1369,7 @@ function nextTimedState(current,now){
     homeFouls:current.homeFouls??0,awayFouls:current.awayFouls??0,
     timeoutEndAt:null,timeoutTeam:null,timeoutDurationSeconds:null};
   }
-  return preparePeriod(Number(current.breakAfterPeriod)+1,timing.period);
+  return preparePeriod(Number(current.breakAfterPeriod)+1,timing.period,current);
  }
  if(!current.clockRunning||!current.clockEndAt||now<Number(current.clockEndAt))return;
  return {...clockFields(0),...shotClockFields(shotClockMs(current,now)),
@@ -1365,7 +1385,7 @@ function confirmedPeriodState(current,now,action){
  const timing=timingConfig(current.p76MatchTiming,validSeconds(saved,1)?saved:600);
  if(action==="overtime"){
   if(!canPrepareOvertime(current))return;
-  return {...stopClocks,...clearBreak,...clockFields(0),breakActive:true,breakAfterPeriod:current.q,
+  return {...stopClocks,...clearBreak,...clockFields(0),breakActive:true,breakAfterPeriod:current.q,homeTimeoutRequest:null,awayTimeoutRequest:null,
    breakEndAt:now+timing.overtimeBreak*1000,breakDurationSeconds:timing.overtimeBreak,
    timeoutEndAt:null,timeoutTeam:null,timeoutDurationSeconds:null};
  }
@@ -1378,9 +1398,9 @@ function confirmedPeriodState(current,now,action){
  const q=Number(current.q??1);
  if(q>=1&&q<=3){
   const duration=q===2?timing.halftime:timing.break;
-  if(!duration)return {...preparePeriod(q+1,timing.period),p76PeriodResults:results};
+  if(!duration)return {...preparePeriod(q+1,timing.period,current),p76PeriodResults:results};
   return {...stopClocks,...clearBreak,...clockFields(0),p76PeriodClosed:true,p76PeriodResults:results,
-   breakActive:true,breakAfterPeriod:q,breakEndAt:now+duration*1000,breakDurationSeconds:duration,periodExpiredUntil:null};
+   breakActive:true,breakAfterPeriod:q,homeTimeoutRequest:null,awayTimeoutRequest:null,breakEndAt:now+duration*1000,breakDurationSeconds:duration,periodExpiredUntil:null};
  }
  return {p76PeriodClosed:true,p76PeriodResults:results,periodExpiredUntil:null};
 }
@@ -1397,7 +1417,7 @@ function breakClockChange(current,now,pause){
   ?{breakEndAt:null,breakPaused:true,breakPausedMs:remaining,breakPausedSeconds:Math.ceil(remaining/1000)}
   :{breakEndAt:now+remaining,breakPaused:false,breakPausedMs:null,breakPausedSeconds:0};
 }
-window.p76Timing={timingConfig,nextTimedState,periodKey,canClosePeriod,canPrepareOvertime,confirmedPeriodState,breakClockChange,timeoutLimit};
+window.p76Timing={timingConfig,nextTimedState,periodKey,canClosePeriod,canPrepareOvertime,confirmedPeriodState,breakClockChange,timeoutLimit,timeoutBalance,timeoutAction};
 const breakDisplay=document.createElement("div");
 breakDisplay.id="p76TimingBreakDisplay";
 breakDisplay.hidden=true;
@@ -1819,7 +1839,7 @@ $('p76StartMatch').onclick=async()=>{
   if(!await confirmMatch('¿Preparar partido?','Preparar',detail)||!user)return;
   const createdAt=Date.now();
   const id='partido_'+createdAt+'_'+crypto.randomUUID().slice(0,8);
-  const initialGame={p76MatchTiming:matchTiming,overtimeNumber:0,p76FirstClockStarted:false,p76PeriodMatchId:id,p76PeriodClosed:false,p76PeriodResults:null,
+  const initialGame={...clearTimeoutState,p76MatchTiming:matchTiming,overtimeNumber:0,p76FirstClockStarted:false,p76PeriodMatchId:id,p76PeriodClosed:false,p76PeriodResults:null,
    homeScore:0,awayScore:0,homeFouls:0,awayFouls:0,
    homeTimeouts:0,awayTimeouts:0,possession:'none',ballControlTeam:'none',throwInTeam:'none',alternatingThrowIn:false,
    q:1,...window.p76MainClock.fields(matchTiming.period*1000),p76PeriodDurationSeconds:matchTiming.period,
@@ -1907,7 +1927,7 @@ async function finishMatch(administrative){
      ...window.p76MainClock.fields(600000),shotClockRemainingMs:24000,shotClockSeconds:24,shotClockRunning:false,
      shotClockEndAt:null,shotClockSide:'none',shotClockResumeOnMainStart:false,shotClockExpiredSide:null,
      shotClockExpiredUntil:null,shotClockPendingAt:null,shotClockPendingSide:null,periodExpiredUntil:null,breakActive:false,breakEndAt:null,
-     timeoutEndAt:null,p76PeriodClosed:false,p76PeriodMatchId:null,p76PeriodResults:null,p76ClearedAfterFinish:true},
+     ...clearTimeoutState,p76PeriodClosed:false,p76PeriodMatchId:null,p76PeriodResults:null,p76ClearedAfterFinish:true},
     teamIntroOverlay:{...data.teamIntroOverlay,homeName:'',awayName:'',homeLogo:'',awayLogo:''}};
   },{applyLocally:false});
   if(!result.committed||result.snapshot.child('p76Jugadores/ultimoPartidoFinalizado/id').val()!==current.id){
@@ -2818,7 +2838,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 #controls #p76V57TimeoutActions{padding:4px 3px!important;gap:3px!important;margin-top:3px!important;display:grid!important;grid-template-columns:1fr 1fr!important;align-items:center!important}
 #controls #p76V57TimeoutActions h3{grid-column:1/-1!important;margin:0!important;font-size:10px!important;text-align:center!important}
 #controls #p76V57TimeoutActions #p76V57TimeoutHome,
-#controls #p76V57TimeoutActions #p76V57TimeoutAway{height:25px!important;min-height:25px!important;max-height:25px!important;padding:0!important;font-size:19px!important;line-height:1!important;white-space:nowrap!important}
+#controls #p76V57TimeoutActions #p76V57TimeoutAway{height:25px!important;min-height:25px!important;max-height:25px!important;padding:0!important;font-size:11px!important;line-height:1!important;white-space:nowrap!important}
 #controls #p76V57TimeoutActions #p76V57TimeoutStatus{grid-column:1/-1!important;min-height:10px!important;font-size:8px!important;line-height:1.1!important}
 #controls #p76PartidoPreview .p76lm-team>small{font-size:2.5cqw!important;font-weight:900!important;white-space:nowrap!important;letter-spacing:-.1px!important}
 #controls #p76PartidoPreview .p76lm-team>b{font-size:3.6cqw!important}
@@ -3430,56 +3450,87 @@ import {getDatabase,ref,onValue,update,runTransaction,get} from 'https://www.gst
 import {getAuth} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 const $=id=>document.getElementById(id);
 const num=v=>Math.max(0,Math.floor(Number(v)||0));
-let game={},matchActive=false,config={durationSeconds:60},busy=false;
+let game={},matchId=null,config={durationSeconds:60},busy=false,selectedSide=null;
+const teamLabel=side=>side==='home'?'Local':'Visita';
+const dialog=document.createElement('dialog');
+dialog.id='p76TimeoutDialog';
+dialog.setAttribute('aria-labelledby','p76TimeoutTitle');
+dialog.innerHTML='<form method="dialog"><h2 id="p76TimeoutTitle"></h2><p id="p76TimeoutDetail"></p><div class="p76-dialog-actions"><button value="back" autofocus>Volver</button><button id="p76TimeoutCancel" value="cancel">Cancelar solicitud</button><button id="p76TimeoutConfirm" value="confirm"></button></div></form>';
+$('remotePanel').append(dialog);
 function render(){
- const active=matchActive&&!game.breakActive&&!game.p76PeriodClosed;
- const limit=window.p76Timing.timeoutLimit(game);
- const home=num(game.homeTimeouts),away=num(game.awayTimeouts);
- for(const [side,count] of [['Home',home],['Away',away]]){
-  const btn=$('p76V57Timeout'+side);if(!btn)continue;
-  const name=(game[side.toLowerCase()+'Name']||(side==='Home'?'LOCAL':'VISITA')).trim();
-  btn.textContent=side==='Home'?'◀':'▶';
-  btn.title='Tiempo fuera '+name+' ('+count+'/'+limit+')';
-  btn.setAttribute('aria-label','Tiempo fuera '+name+', utilizados '+count+' de '+limit);
-  btn.disabled=!active||busy||count>=limit||!!game.timeoutEndAt&&Number(game.timeoutEndAt)>window.p76MainClock.now();
+ const now=window.p76MainClock.now();
+ const active=!!matchId&&!game.breakActive&&!game.p76PeriodClosed;
+ for(const [side,suffix] of [['home','Home'],['away','Away']]){
+  const btn=$('p76V57Timeout'+suffix);if(!btn)continue;
+  const remaining=window.p76Timing.timeoutBalance(game,side,now);
+  const pending=!!game[side+'TimeoutRequest'];
+  const label=teamLabel(side)+' · '+remaining+' disponibles'+(pending?' · Solicitud pendiente':'');
+  const text=(side==='home'?'L ':'V ')+remaining+(pending?'*':'');
+  if(btn.textContent!==text)btn.textContent=text;
+  btn.title=label;
+  btn.setAttribute('aria-label','Tiempo fuera '+label);
+  btn.disabled=!active||busy||(!remaining&&!pending);
  }
  const status=$('p76V57TimeoutStatus');
+ const left=Math.max(0,Math.ceil((Number(game.timeoutEndAt||0)-now)/1000));
+ const pending=['home','away'].filter(side=>game[side+'TimeoutRequest']).map(teamLabel);
  if(status){
-  const left=Math.max(0,Math.ceil((Number(game.timeoutEndAt||0)-window.p76MainClock.now())/1000));
-  status.textContent=left?'Tiempo fuera en curso: '+left+' s':(home>=limit&&away>=limit?'Ambos equipos agotaron sus tiempos fuera':'Máximo '+limit+' por equipo en este período');
+  const text=left?teamLabel(game.timeoutTeam)+' · '+left+' s':pending.length?'Solicitud · '+pending.join(' / '):game.timeoutEndAt&&!game.clockRunning?'Tiempo fuera terminado':'Disponibles · L / V';
+  if(status.textContent!==text)status.textContent=text;
  }
- const field=$('p76V57TimeoutSeconds');if(field&&document.activeElement!==field)field.value=String(num(config.durationSeconds)||60);
+ if(dialog.open&&selectedSide){
+  const pending=!!game[selectedSide+'TimeoutRequest'];
+  const balance=window.p76Timing.timeoutBalance(game,selectedSide,now);
+  const allowed=active&&!game.clockRunning&&!game.shotClockRunning&&!game.shotClockPendingAt&&!left&&window.p76MainClock.remaining(game,now)>0;
+  $('p76TimeoutTitle').textContent='Tiempo fuera · '+teamLabel(selectedSide);
+  $('p76TimeoutDetail').textContent=pending&&!allowed?'Espera la detención del juego.':balance+' disponibles';
+  $('p76TimeoutCancel').hidden=!pending;
+  $('p76TimeoutConfirm').textContent=pending?'Conceder':'Solicitar';
+  $('p76TimeoutConfirm').disabled=!active||!balance||(pending&&!allowed);
+ }
+ const field=$('p76V57TimeoutSeconds'),save=$('p76V57SaveDuration');
+ const fiba=(matchId?game.p76MatchTiming:game.p76Timing)?.profile==='fiba2026';
+ if(field){
+  field.disabled=!!matchId||fiba;
+  if(document.activeElement!==field)field.value=String(fiba?60:num(config.durationSeconds)||60);
+ }
+ if(save)save.disabled=!!matchId||fiba;
 }
-async function startTimeout(side,db){
- if(busy||!matchActive)return;
- const auth=getAuth(getApp());if(!auth.currentUser){alert('Inicia sesión para registrar tiempos fuera.');return}
+async function changeTimeout(side,action,db,expectedMatch){
+ if(busy||!expectedMatch||!getAuth(getApp()).currentUser)return;
  busy=true;render();
  try{
-  const root=ref(db,'marcador');let denied='';
-  const result=await runTransaction(root,old=>{
-   if(!old){denied='Sin marcador';return}
-   const now=window.p76MainClock.now(),key=side+'Timeouts',used=num(old[key]);
-   if(old.breakActive||old.p76PeriodClosed||old.shotClockPendingAt){denied='No se puede conceder un tiempo fuera ahora';return}
-   if(used>=window.p76Timing.timeoutLimit(old)){denied='El equipo agotó sus tiempos fuera';return}
-   if(Number(old.timeoutEndAt||0)>now){denied='Hay un tiempo fuera en curso';return}
-   const duration=Math.max(1,Math.min(600,num(config.durationSeconds)||60));
-   const mainRemaining=window.p76MainClock.remaining(old,now);
-   const shotRemaining=window.p76MainClock.shotRemaining(old,now);
-   return {...old,[key]:used+1,...window.p76MainClock.fields(mainRemaining),...window.p76MainClock.shotFields(shotRemaining),shotClockResumeOnMainStart:!!old.shotClockRunning&&shotRemaining>0,timeoutEndAt:now+duration*1000,timeoutTeam:side,timeoutDurationSeconds:duration};
+  const result=await runTransaction(ref(db,'marcador'),old=>{
+   if(!old||old.p76PeriodMatchId!==expectedMatch)return;
+   const duration=old.p76MatchTiming?.profile==='fiba2026'?60:Math.max(1,Math.min(600,num(config.durationSeconds)||60));
+   const patch=window.p76Timing.timeoutAction(old,side,action,window.p76MainClock.now(),duration);
+   return patch?{...old,...patch}:undefined;
   },{applyLocally:false});
-  if(!result.committed)alert(denied||'No se pudo registrar el tiempo fuera.');
- }catch(e){alert('No se pudo registrar el tiempo fuera: '+e.message)}
+  if(!result.committed)alert('La situación cambió. Revisa el saldo o el estado del reloj.');
+ }catch(e){alert('No se pudo actualizar el tiempo fuera: '+e.message)}
  finally{busy=false;render()}
 }
 function init(){
  if(!getApps().length){setTimeout(init,250);return}
  const db=getDatabase(getApp());
  onValue(ref(db,'marcador'),s=>{game=s.val()||{};render()});
- window.p76ObserveCurrentMatch(s=>{matchActive=s.val()?.started===true;render()},()=>{matchActive=false;render()});
+ window.p76ObserveCurrentMatch(s=>{const match=s.val();matchId=match?.started?match.id:null;render()},()=>{matchId=null;render()});
  onValue(ref(db,'p76Configuracion/tiemposFuera'),s=>{config={durationSeconds:60,...s.val()};render()});
  document.addEventListener('click',async ev=>{
   const id=ev.target.closest('button')?.id;
-  if(id==='p76V57TimeoutHome'||id==='p76V57TimeoutAway')await startTimeout(id.endsWith('Home')?'home':'away',db);
+  if((id==='p76V57TimeoutHome'||id==='p76V57TimeoutAway')&&!dialog.open){
+   selectedSide=id.endsWith('Home')?'home':'away';
+   const expectedMatch=matchId;
+   const side=selectedSide;
+   const action=game[side+'TimeoutRequest']?'grant':'request';
+   dialog.returnValue='';
+   dialog.addEventListener('close',()=>{
+    selectedSide=null;
+    if(dialog.returnValue==='confirm')changeTimeout(side,action,db,expectedMatch);
+    if(dialog.returnValue==='cancel')changeTimeout(side,'cancel',db,expectedMatch);
+   },{once:true});
+   dialog.showModal();render();
+  }
   if(id==='p76V57SaveDuration'){
    const val=Number($('p76V57TimeoutSeconds')?.value);
    if(!Number.isInteger(val)||val<1||val>600){alert('La duración debe estar entre 1 y 600 segundos.');return}
@@ -4344,15 +4395,15 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </style>
 
 <style id="p76-match-messages">
-#p76MatchDialog {
+:is(#p76MatchDialog,#p76TimeoutDialog) {
  width: min(340px, calc(100% - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box;
  padding: 14px; border: 2px solid #ff6500; border-radius: 10px;
  background: #071827; color: #fff;
 }
-#p76MatchDialog::backdrop { background: rgb(0 0 0 / 65%); }
-#p76MatchDialog h2 { margin: 0 0 8px; font-size: 17px; }
-#p76MatchDialog p { margin: 0 0 9px; font-size: 14px; }
-#p76MatchDialog p:empty, #p76MatchNotice:empty, #p76AdministrativeFields[hidden], #p76ShotResolutionField[hidden] { display: none; }
+:is(#p76MatchDialog,#p76TimeoutDialog)::backdrop { background: rgb(0 0 0 / 65%); }
+:is(#p76MatchDialog,#p76TimeoutDialog) h2 { margin: 0 0 8px; font-size: 17px; }
+:is(#p76MatchDialog,#p76TimeoutDialog) p { margin: 0 0 9px; font-size: 14px; }
+:is(#p76MatchDialog,#p76TimeoutDialog) p:empty, #p76MatchNotice:empty, #p76AdministrativeFields[hidden], #p76ShotResolutionField[hidden], #p76TimeoutCancel[hidden] { display: none; }
 #p76ShotResolutionField { display:grid;gap:4px;margin-bottom:8px;font-size:13px; }
 #p76ShotResolution, #p76PossessionChoice { min-width:0;width:100%; }
 #p76PossessionField[hidden] { display:none; }
@@ -4364,12 +4415,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #p76AdministrativeFields { display: grid; gap: 6px; margin-bottom: 8px; }
 #p76AdministrativeFields label { display: grid; gap: 2px; font-size: 12px; }
 #p76AdministrativeFields :is(select,input) { box-sizing: border-box; min-width: 0; width: 100%; }
-#p76MatchDialog .p76-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
-#p76MatchDialog button {
+:is(#p76MatchDialog,#p76TimeoutDialog) .p76-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+:is(#p76MatchDialog,#p76TimeoutDialog) button {
  min-height: 34px; padding: 4px 10px; border: 1px solid #52677b;
  border-radius: 6px; background: #14283c; color: #fff; font-weight: 700;
 }
-#p76MatchDialog #p76MatchDialogConfirm { background: #ff6500; color: #071321; }
+:is(#p76MatchDialog,#p76TimeoutDialog) :is(#p76MatchDialogConfirm,#p76TimeoutConfirm) { background: #ff6500; color: #071321; }
 #p76MatchNotice {
  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
  z-index: 1200; max-width: calc(100% - 24px); box-sizing: border-box; padding: 6px 12px;
