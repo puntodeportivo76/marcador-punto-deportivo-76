@@ -26,9 +26,10 @@ body {min-height:100dvh;display:grid;place-items:center}
 .p76lm-shot.inactive{opacity:.55}.p76lm-shot.active{opacity:1;border-color:#ffb369!important;color:white!important}
 #p76LargeMini {width:min(100vw,177.7778dvh);border-radius:0}
 .p76-team-stats{position:absolute;top:65%;width:26%;display:flex;justify-content:center;gap:1.4cqw}
-.p76-stat-group{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;justify-content:center;gap:.45cqw}
-.p76-stat-label{grid-column:1/-1;text-align:center;text-transform:uppercase;font-size:1.35cqw;font-weight:800;line-height:1}
-.p76-counter{width:2.35cqw;height:2.35cqw;border:max(1px,.13cqw) solid #fff;border-radius:50%;background:#363a40}
+.p76-stat-group{display:flex;flex-wrap:wrap;width:calc(5 * 2.35cqw + 4 * .45cqw);justify-content:center;gap:.45cqw}
+.p76-stat-group[id*='Times']{width:calc(3 * 2.35cqw + 2 * .45cqw)}
+.p76-stat-label{flex:0 0 100%;text-align:center;text-transform:uppercase;font-size:1.35cqw;font-weight:800;line-height:1}
+.p76-counter{flex:none;width:2.35cqw;height:2.35cqw;border:max(1px,.13cqw) solid #fff;border-radius:50%;background:#363a40}
 .p76-counter[hidden]{display:none}
 .p76-counter-fouls.active{background:#b21f32}
 .p76-counter-times.active{background:#157644}
