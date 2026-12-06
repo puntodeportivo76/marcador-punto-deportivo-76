@@ -2169,7 +2169,7 @@ $('p76StartMatch').onclick=async()=>{
    shotClockRemainingMs:24000,shotClockSeconds:24,shotClockRunning:false,shotClockEndAt:null,
    shotClockResumeOnMainStart:false,shotClockSide:'none',
    shotClockZeroHandled:false,shotClockExpiredUntil:null,shotClockPendingAt:null,shotClockPendingSide:null,
-   shotClockExpiredSide:null,periodExpiredUntil:null,p76ClearedAfterFinish:false,
+   shotClockExpiredSide:null,periodExpiredUntil:null,p76ClearedAfterFinish:false,p76PublicResult:null,
    breakEndAt:null,breakPausedSeconds:0,breakPausedMs:null,breakPaused:false,
    breakAfterPeriod:null,breakDurationSeconds:0,breakActive:false,timeoutEndAt:null,timeoutTeam:null,timeoutDurationSeconds:null
   };
@@ -2240,6 +2240,11 @@ async function finishMatch(administrative){
    const finished={...latest,started:false,endedAt,homeScore:home,awayScore:away,
     finalPeriod:window.p76Timing.periodKey(live),closeKind:kind,closeReason:reason,
     periodResults:live.p76PeriodResults||null};
+   const teams=data.teamIntroOverlay||{};
+   const publicResult={homeScore:home,awayScore:away,administrative,
+    homeName:teams.homeName||live.homeName||latest.homeName||"LOCAL",
+    awayName:teams.awayName||live.awayName||latest.awayName||"VISITA",
+    homeLogo:teams.homeLogo||live.homeLogo||"",awayLogo:teams.awayLogo||live.awayLogo||""};
    return {...data,
     p76Jugadores:{...players,ultimoPartidoFinalizado:finished,
      partidosFinalizados:{...players.partidosFinalizados,[current.id]:finished},
@@ -2250,7 +2255,7 @@ async function finishMatch(administrative){
      ...window.p76MainClock.fields(600000),shotClockRemainingMs:24000,shotClockSeconds:24,shotClockRunning:false,
      shotClockEndAt:null,shotClockSide:'none',shotClockResumeOnMainStart:false,shotClockExpiredSide:null,
      shotClockExpiredUntil:null,shotClockPendingAt:null,shotClockPendingSide:null,periodExpiredUntil:null,breakActive:false,breakEndAt:null,
-     ...window.p76Timing.clearTimeoutState,p76PeriodClosed:false,p76PeriodMatchId:null,p76PeriodResults:null,p76ClearedAfterFinish:true},
+     ...window.p76Timing.clearTimeoutState,p76PeriodClosed:false,p76PeriodMatchId:null,p76PeriodResults:null,p76ClearedAfterFinish:true,p76PublicResult:publicResult},
     teamIntroOverlay:{...data.teamIntroOverlay,homeName:'',awayName:'',homeLogo:'',awayLogo:''}};
   },{applyLocally:false});
   if(!result.committed||result.snapshot.child('p76Jugadores/ultimoPartidoFinalizado/id').val()!==current.id){
