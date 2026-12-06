@@ -1269,9 +1269,13 @@ html.p76OverlayMode #p76TimingBreakDisplay:not([hidden]){position:fixed;inset:0;
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import {getDatabase,ref,onValue,set,get,update,runTransaction,push} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
+import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 const app=initializeApp({apiKey:"AIzaSyDWTIbXWPi7vfne3A3B8QE_oNOm1I_XBIM",authDomain:"p76---desarrollo.firebaseapp.com",databaseURL:"https://p76---desarrollo-default-rtdb.firebaseio.com",projectId:"p76---desarrollo",storageBucket:"p76---desarrollo.firebasestorage.app",messagingSenderId:"913715932465",appId:"1:913715932465:web:8593f2318c24cf9efe9410"});
-const db=getDatabase(app),gameRef=ref(db,"marcador"),auth=getAuth(app);
+// Este control inicia sesión con correo y contraseña.
+const auth=initializeAuth(app,{
+ persistence:[indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence]
+});
+const db=getDatabase(app),gameRef=ref(db,"marcador");
 const control=new URLSearchParams(location.search).get("view")!=="scoreboard";
 let serverClockOffset=0;
 onValue(ref(db,".info/serverTimeOffset"),snapshot=>{
