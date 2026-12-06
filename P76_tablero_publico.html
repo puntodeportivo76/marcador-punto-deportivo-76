@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="es">
 <head>
+<script>
+const embedded=new URLSearchParams(location.search).get('embedded')==='1';
+if(embedded)document.documentElement.classList.add('p76-board-embedded');
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Punto Deportivo 76 · Tablero público</title>
@@ -25,6 +29,7 @@ body {min-height:100dvh;display:grid;place-items:center}
 .p76lm-arrow{position:absolute;bottom:2%;font-size:8.5cqw;font-weight:900;color:#34485d;line-height:1}.p76lm-arrow-home{left:20%}.p76lm-arrow-away{right:20%}.p76lm-arrow.active{color:#45ff42}
 .p76lm-shot.inactive{opacity:.55}.p76lm-shot.active{opacity:1;border-color:#ffb369!important;color:white!important}
 #p76LargeMini {--board-side-inset:3%;width:min(100vw,177.7778dvh);border-radius:0}
+.p76-board-embedded #p76LargeMini{width:min(100vw,200dvh);aspect-ratio:2/1}
 .p76-team-stats{position:absolute;top:69%;display:grid;row-gap:.7cqw}
 .p76-team-stats.p76lm-left{left:var(--board-side-inset)}
 .p76-team-stats.p76lm-right{right:var(--board-side-inset)}
@@ -206,8 +211,7 @@ onValue(ref(db,"teamIntroOverlay"),s=>{
 onValue(ref(db,"p76Equipos/catalogo"),s=>{catalogLogos=s.val()||{};render()},()=>{});
 setInterval(render,100);
 const fullscreen=$("boardFullscreen");
-const embedded=new URLSearchParams(location.search).get('embedded')==='1';
-fullscreen.hidden=embedded||!document.fullscreenEnabled;
+fullscreen.hidden=document.documentElement.classList.contains('p76-board-embedded')||!document.fullscreenEnabled;
 fullscreen.addEventListener("click",async()=>{
  try{
   if(document.fullscreenElement)await document.exitFullscreen();
