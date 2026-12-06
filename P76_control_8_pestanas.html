@@ -1589,6 +1589,7 @@ async function registerCollectiveFoul(side){
  const eventId=push(ref(db,"p76Jugadores")).key;
  try{
   const result=await runTransaction(ref(db),root=>{
+   if(root===null)return null;
    const game=root?.marcador,players=root?.p76Jugadores;
    if(!game||players?.partidoActual?.id!==matchId||game.p76PeriodMatchId!==matchId||game.breakActive||game.p76PeriodClosed
     ||game.q!==captured.period||(Number(game.overtimeNumber)||0)!==captured.overtime)return;
@@ -1613,7 +1614,7 @@ async function registerCollectiveFoul(side){
    game[side+"Fouls"]=collectiveCount(game,side)+1;
    return root;
   },{applyLocally:false});
-  if(!result.committed){window.p76FoulFeedback("No se registró. Revisa la jugadora y el período.",true);return false;}
+  if(!result.committed||!result.snapshot.exists()){window.p76FoulFeedback("No se registró. Revisa la jugadora y el período.",true);return false;}
   const count=result.snapshot.val()?.p76Jugadores?.estadisticas?.[matchId]?.[side]?.[playerId]?.fouls;
   if(count>=4)window.p76FoulFeedback(count===5?"5 faltas · Jugadora excluida.":"4 faltas · Una más y queda excluida.");
   return true;
@@ -1630,6 +1631,7 @@ async function undoCollectiveFoul(side){
  const correctedAt=clockNow();
  try{
   await runTransaction(ref(db),root=>{
+   if(root===null)return null;
    const game=root?.marcador;
    if(!game||game.p76PeriodMatchId!==id||game.p76PeriodClosed||game.breakActive||collectiveCount(game,side)===0)return;
    const team=root.p76Jugadores?.estadisticas?.[id]?.[side]||{};
@@ -2570,8 +2572,8 @@ async function v5LoadPlayers(){
  const stats=match.started?(await get(ref(db,`p76Jugadores/estadisticas/${mid}`))).val()||{}:{};
  for(const [teamSide,id] of [['home','v5HomePlayer'],['away','v5AwayPlayer']]){
   const el=$(id);if(!el)continue;
-  const previous=el.value;
   const resolved=await p76ResolveRoster(teamSide,match);
+  const previous=el.value;
   const {list,errors}=resolved;
   if(seq!==v13PlayerLoadSeq)return;
   if(list.length){
