@@ -1459,7 +1459,9 @@ function renderTimingBreak(){
  if(control){
   const preview=document.getElementById("p76PartidoPreview");
   if(!preview)return;
-  if(breakDisplay.parentElement!==preview)preview.append(breakDisplay);
+  const header=preview.querySelector(".v5previewtitle");
+  if(!header)return;
+  if(breakDisplay.parentElement!==header)header.append(breakDisplay);
  }
  breakDisplay.hidden=!state.breakActive;
  if(breakDisplay.hidden)return;
@@ -3341,6 +3343,20 @@ function bind(){if(!getApps().length){setTimeout(bind,300);return;}
 }
 bind();
 </script>
+<style id="p76-preview-embedded-board">
+#controls #p76PartidoPreview iframe{border:0;background:#000}
+#controls #p76PartidoPreview .v5previewtitle:has(#p76TimingBreakDisplay:not([hidden])){
+ height:auto!important;min-height:22px;flex-basis:auto!important;flex-wrap:wrap
+}
+#controls #p76PartidoPreview #p76TimingBreakDisplay:not([hidden]){
+ position:static;display:inline-flex;flex-direction:row;inset:auto;
+ flex:none;background:none;padding:0;border-radius:0
+}
+#controls #p76PartidoPreview #p76TimingBreakDisplay>span{display:none}
+#controls #p76PartidoPreview #p76TimingBreakDisplay button{
+ min-height:20px;font-size:10px;line-height:1.1;padding:2px 5px
+}
+</style>
 </body>
 <style id="local-visita-10-final">
 /* LOCAL y VISITA: 10% más grandes nuevamente */
@@ -3499,19 +3515,12 @@ function reorganizar(){
  const mini=document.getElementById('p76LargeMini');
  if(group&&mini){
   const wrapper=document.createElement('div');wrapper.id='p76PartidoPreview';wrapper.innerHTML='<div class="v5previewtitle p76-public-preview-title"><span>MARCADOR DEL PARTIDO</span><a href="P76_tablero_publico.html" target="_blank" rel="noopener">Abrir tablero público</a></div>';
-  const clone=mini.cloneNode(true);clone.id='p76LargeMiniPartido';
-  clone.querySelectorAll('[id]').forEach(el=>{el.dataset.sourceId=el.id;el.id=el.id+'Partido'});
-  wrapper.appendChild(clone);group.appendChild(wrapper);
-  function syncMini(){
-    clone.querySelectorAll('[data-source-id]').forEach(dest=>{
-      const source=document.getElementById(dest.dataset.sourceId);if(!source)return;
-      if(source.tagName==='IMG'){
-        if(source.getAttribute('src')!==dest.getAttribute('src')){if(source.hasAttribute('src'))dest.setAttribute('src',source.getAttribute('src'));else dest.removeAttribute('src')}
-        dest.style.display=source.style.display;
-      }else{dest.textContent=source.textContent;dest.className=source.className}
-    });
-  }
-  syncMini();setInterval(syncMini,200);
+  const frame=document.createElement('iframe');
+  frame.id='p76LargeMiniPartido';
+  frame.src='P76_tablero_publico.html?embedded=1';
+  frame.title='Tablero público del partido';
+  wrapper.appendChild(frame);
+  group.appendChild(wrapper);
  }
  // Los manejadores de pestañas originales se enlazaron antes de agregar Tiempos.
  tab.addEventListener('click',()=>{
