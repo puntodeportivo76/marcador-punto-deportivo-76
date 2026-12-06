@@ -1663,8 +1663,18 @@ async function registerCollectiveFoul(side){
    window.p76FoulFeedback(captured.type==="bench"?"Técnica de banca (B) registrada.":"Técnica del entrenador (C) registrada.");
    return true;
   }
-  const count=result.snapshot.val()?.p76Jugadores?.estadisticas?.[matchId]?.[side]?.[playerId]?.fouls;
-  if(count>=4)window.p76FoulFeedback(count===5?"5 faltas · Jugadora excluida.":"4 faltas · Una más y queda excluida.");
+  const saved=result.snapshot.val();
+  const count=saved.p76Jugadores?.estadisticas?.[matchId]?.[side]?.[playerId]?.fouls;
+  const teamReachedPenalty=collectiveCount(saved.marcador,side)===4;
+  const teamPenalty=teamReachedPenalty?(side==="home"?"Local":"Visita")+" en penalización.":"";
+  if(count===5){
+   const player=playerLabel.replace(/ · 4 faltas$/,"").replace(/^(\d+)(?= · )/,"#$1");
+   window.p76FoulFeedback(`${player} · 5 faltas · Debe salir del juego.`,true,9000);
+  }else if(count===4){
+   window.p76FoulFeedback(["4 faltas personales · Una más y queda excluida.",teamPenalty].filter(Boolean).join(" "));
+  }else if(teamReachedPenalty){
+   window.p76FoulFeedback(teamPenalty);
+  }
   return true;
  }catch(error){
   console.error("P76 falta individual:",error);
@@ -2061,11 +2071,11 @@ matchNotice.setAttribute('role','status');
 matchNotice.setAttribute('aria-live','polite');
 $('remotePanel').append(matchNotice);
 let matchNoticeTimer;
-function showMatchNotice(message,error=false){
+function showMatchNotice(message,error=false,duration=error?0:3500){
  clearTimeout(matchNoticeTimer);
  matchNotice.textContent=message;
  matchNotice.classList.toggle('p76-match-error',error);
- if(!error)matchNoticeTimer=setTimeout(()=>{matchNotice.textContent='';},3500);
+ if(duration>0)matchNoticeTimer=setTimeout(()=>{matchNotice.textContent='';},duration);
 }
 window.p76FoulFeedback=showMatchNotice;
 function confirmMatch(title,action,detail='',administrative=false,shotResolution=false,possessionAction=false){
