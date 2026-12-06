@@ -1375,6 +1375,25 @@ function nextTimedState(current,now){
   shotClockResumeOnMainStart:false,periodExpiredUntil:now+5000};
 }
 const periodKey=current=>current.q==="EX"?"OT"+(Number(current.overtimeNumber)||1):"Q"+Number(current.q??1);
+function matchesAction(game,matchId,period,{legacy=false}={}){
+ if(!game||!matchId)return false;
+ if(game.p76PeriodMatchId!==matchId&&!(legacy&&!game.p76PeriodMatchId))return false;
+ return !period||periodKey(game)===period;
+}
+function periodOperation(game,operation,now){
+ if(!matchesAction(game,operation.matchId,operation.period,{legacy:true}))return;
+ const {period,action,id,operator}=operation;
+ const previous=game.p76PeriodResults?.[period];
+ if(action==="close"&&previous||action==="overtime"&&previous?.overtimeOperation)return;
+ if(Number(game.homeScore??0)!==operation.home||Number(game.awayScore??0)!==operation.away)return;
+ const patch=confirmedPeriodState(game,now,action);
+ if(!patch)return;
+ const results=patch.p76PeriodResults||game.p76PeriodResults||{};
+ const key=action==="close"?"closeOperation":"overtimeOperation";
+ return {...game,...patch,p76PeriodMatchId:operation.matchId,p76PeriodResults:{...results,
+  [period]:{...results[period],[key]:{id,operator,recordedAt:now}}
+ }};
+}
 const canClosePeriod=current=>!current.breakActive&&!current.p76PeriodClosed&&!current.shotClockPendingAt&&!current.clockRunning
  &&!current.shotClockRunning&&current.clockSeconds!=null&&Number(current.clockSeconds)===0;
 const canPrepareOvertime=current=>current.p76PeriodClosed===true&&!current.breakActive
@@ -1418,7 +1437,7 @@ function breakClockChange(current,now,pause){
   ?{breakEndAt:null,breakPaused:true,breakPausedMs:remaining,breakPausedSeconds:Math.ceil(remaining/1000)}
   :{breakEndAt:now+remaining,breakPaused:false,breakPausedMs:null,breakPausedSeconds:0};
 }
-window.p76Timing={timingConfig,nextTimedState,periodKey,canClosePeriod,canPrepareOvertime,confirmedPeriodState,breakClockChange,timeoutLimit,timeoutBalance,timeoutAction,clearTimeoutState};
+window.p76Timing={timingConfig,nextTimedState,periodKey,canClosePeriod,canPrepareOvertime,confirmedPeriodState,breakClockChange,timeoutLimit,timeoutBalance,timeoutAction,clearTimeoutState,matchesAction,periodOperation};
 const breakDisplay=document.createElement("div");
 breakDisplay.id="p76TimingBreakDisplay";
 breakDisplay.hidden=true;
@@ -1570,7 +1589,7 @@ async function registerCollectiveFoul(side){
   foulDialog=document.createElement("dialog");
   foulDialog.id="p76FoulDialog";
   foulDialog.setAttribute("aria-labelledby","p76FoulTitle");
-  foulDialog.innerHTML='<form method="dialog"><h2 id="p76FoulTitle"></h2><label>Responsable <strong id="p76FoulPlayer"></strong></label><label>Tipo de falta <select id="p76FoulType"></select></label><label>Sanción <select id="p76FoulPenalty" required><option value="">Selecciona la decisión arbitral</option><option value="throwIn">Saque rival</option><option value="one">1 tiro libre</option><option value="two">2 tiros libres</option><option value="three">3 tiros libres</option><option value="oneAndThrow">1 tiro libre y saque</option><option value="twoAndThrow">2 tiros libres y saque</option><option value="threeAndThrow">3 tiros libres y saque</option><option value="offset">Sanciones compensadas</option><option value="other">Otra decisión arbitral</option></select></label><p id="p76FoulGuide"></p><div class="p76-dialog-actions"><button value="cancel" autofocus>Cancelar</button><button id="p76FoulConfirm" value="confirm">Registrar</button></div></form>';
+  foulDialog.innerHTML='<form method="dialog"><h2 id="p76FoulTitle"></h2><label>Responsable <strong id="p76FoulPlayer"></strong></label><label>Tipo de falta <select id="p76FoulType"></select></label><label>Sanción <select id="p76FoulPenalty" required><option value="">Selecciona la decisión arbitral</option><option value="throwIn">Saque rival</option><option value="one">1 tiro libre</option><option value="two">2 tiros libres</option><option value="three">3 tiros libres</option><option value="oneAndThrow">1 tiro libre y saque</option><option value="twoAndThrow">2 tiros libres y saque</option><option value="threeAndThrow">3 tiros libres y saque</option><option value="offset">Sanciones compensadas</option><option value="other">Otra decisión arbitral</option></select></label><p id="p76FoulGuide"></p><div class="p76-dialog-actions"><button value="cancel" formnovalidate autofocus>Cancelar</button><button id="p76FoulConfirm" value="confirm">Registrar</button></div></form>';
   $("remotePanel").append(foulDialog);
  }
  const picker=$("p76FoulType");
@@ -1602,8 +1621,8 @@ async function registerCollectiveFoul(side){
   const result=await runTransaction(ref(db),root=>{
    if(root===null)return null;
    const game=root?.marcador,players=root?.p76Jugadores;
-   if(!game||players?.partidoActual?.id!==matchId||game.p76PeriodMatchId!==matchId||game.breakActive||game.p76PeriodClosed
-    ||game.q!==captured.period||(Number(game.overtimeNumber)||0)!==captured.overtime)return;
+   const period=periodKey({q:captured.period,overtimeNumber:captured.overtime});
+   if(!matchesAction(game,matchId,period)||players?.partidoActual?.id!==matchId||game.breakActive||game.p76PeriodClosed)return;
    if(staff){
     const all=players.estadisticas??={};
     const match=all[matchId]??={};
@@ -1705,8 +1724,8 @@ async function recordBasket(side,points){
   const result=await runTransaction(ref(db),root=>{
    if(root===null)return null;
    const game=root.marcador,players=root.p76Jugadores;
-   if(!game||game.p76PeriodMatchId!==matchId||players?.partidoActual?.id!==matchId
-    ||!players.partidoActual.started||periodKey(game)!==period||game.breakActive||game.p76PeriodClosed)return;
+   if(!matchesAction(game,matchId,period)||players?.partidoActual?.id!==matchId
+    ||!players.partidoActual.started||game.breakActive||game.p76PeriodClosed)return;
    if(points<0&&!(Number(game[key])>0))return;
    const all=players.estadisticas??={};
    const match=all[matchId]??={};
@@ -1750,7 +1769,7 @@ function historyEntries(stats){
 }
 function applyHistoryCorrection(root,matchId,entry,next,reason,operator,now){
  const game=root?.marcador,players=root?.p76Jugadores;
- if(!game||!players?.partidoActual?.started||players.partidoActual.id!==matchId||game.p76PeriodMatchId!==matchId)return;
+ if(!matchesAction(game,matchId)||!players?.partidoActual?.started||players.partidoActual.id!==matchId)return;
  const team=players.estadisticas?.[matchId]?.[entry.side];
  const record=team?.[entry.owner];
  const event=record?.[entry.kind==="score"?"scoreEvents":"foulEvents"]?.[entry.id];
@@ -2308,14 +2327,22 @@ $('v10NextPartido').addEventListener('click',async()=>{
    overtime?'Preparar':'Cerrar período',overtime?'Empate · '+home+' – '+away:
    home+' – '+away+' · Confirma que se registraron las canastas y sanciones pendientes.');
   if(!confirmed||!user||periodMatchId!==matchId)return;
+  const operator=getAuth(getApp()).currentUser?.uid;
+  if(!operator)return;
+  const action=overtime?'overtime':'close';
+  const operation={id:[matchId,key,action].join(':'),operator,matchId,period:key,action,home,away};
+  const now=window.p76MainClock.now();
   const result=await runTransaction(p76ShotGameRef,current=>{
-   if(!current||(current.p76PeriodMatchId&&current.p76PeriodMatchId!==matchId)
-    ||periodMatchId!==matchId||timing.periodKey(current)!==key
-    ||Number(current.homeScore??0)!==home||Number(current.awayScore??0)!==away)return;
-   const patch=timing.confirmedPeriodState(current,window.p76MainClock.now(),overtime?'overtime':'close');
-   return patch?{...current,...patch,p76PeriodMatchId:matchId}:undefined;
+   if(current===null)return null;
+   if(periodMatchId!==matchId)return;
+   return timing.periodOperation(current,operation,now);
   },{applyLocally:false});
-  if(!result.committed)showMatchNotice('El estado cambió. Revisa el marcador.',true);
+  if(!result.committed||!result.snapshot.exists()){
+   const latest=(await get(p76ShotGameRef)).val();
+   const receipt=latest?.p76PeriodResults?.[key]?.[overtime?'overtimeOperation':'closeOperation'];
+   if(receipt?.id===operation.id)showMatchNotice(overtime?'La prórroga ya está preparada.':'El período ya está cerrado.');
+   else showMatchNotice('El estado cambió. Revisa el marcador.',true);
+  }
  }catch(error){console.error(error);showMatchNotice('No se pudo guardar el período.',true);}
  finally{periodActionBusy=false;p76V55UpdateControls();}
 });
@@ -3775,12 +3802,12 @@ function render(){
  }
  if(save)save.disabled=!!matchId||fiba;
 }
-async function changeTimeout(side,action,db,expectedMatch){
+async function changeTimeout(side,action,db,expectedMatch,expectedPeriod){
  if(busy||!expectedMatch||!getAuth(getApp()).currentUser)return;
  busy=true;render();
  try{
   const result=await runTransaction(ref(db,'marcador'),old=>{
-   if(!old||old.p76PeriodMatchId!==expectedMatch)return;
+   if(!window.p76Timing.matchesAction(old,expectedMatch,expectedPeriod))return;
    const duration=old.p76MatchTiming?.profile==='fiba2026'?60:Math.max(1,Math.min(600,num(config.durationSeconds)||60));
    const patch=window.p76Timing.timeoutAction(old,side,action,window.p76MainClock.now(),duration);
    return patch?{...old,...patch}:undefined;
@@ -3799,14 +3826,14 @@ function init(){
   const id=ev.target.closest('button')?.id;
   if((id==='p76V57TimeoutHome'||id==='p76V57TimeoutAway')&&!dialog.open){
    selectedSide=id.endsWith('Home')?'home':'away';
-   const expectedMatch=matchId;
+   const expectedMatch=matchId,expectedPeriod=window.p76Timing.periodKey(game);
    const side=selectedSide;
    const action=game[side+'TimeoutRequest']?'grant':'request';
    dialog.returnValue='';
    dialog.addEventListener('close',()=>{
     selectedSide=null;
-    if(dialog.returnValue==='confirm')changeTimeout(side,action,db,expectedMatch);
-    if(dialog.returnValue==='cancel')changeTimeout(side,'cancel',db,expectedMatch);
+    if(dialog.returnValue==='confirm')changeTimeout(side,action,db,expectedMatch,expectedPeriod);
+    if(dialog.returnValue==='cancel')changeTimeout(side,'cancel',db,expectedMatch,expectedPeriod);
    },{once:true});
    dialog.showModal();render();
   }
