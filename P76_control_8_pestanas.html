@@ -1382,7 +1382,7 @@ function matchesAction(game,matchId,period,{legacy=false}={}){
 }
 function periodOperation(game,operation,now){
  if(!matchesAction(game,operation.matchId,operation.period,{legacy:true}))return;
- const {period,action,id,operator}=operation;
+ const {period,action,id}=operation;
  const previous=game.p76PeriodResults?.[period];
  if(action==="close"&&previous||action==="overtime"&&previous?.overtimeOperation)return;
  if(Number(game.homeScore??0)!==operation.home||Number(game.awayScore??0)!==operation.away)return;
@@ -1391,7 +1391,7 @@ function periodOperation(game,operation,now){
  const results=patch.p76PeriodResults||game.p76PeriodResults||{};
  const key=action==="close"?"closeOperation":"overtimeOperation";
  return {...game,...patch,p76PeriodMatchId:operation.matchId,p76PeriodResults:{...results,
-  [period]:{...results[period],[key]:{id,operator,recordedAt:now}}
+  [period]:{...results[period],[key]:{id,recordedAt:now}}
  }};
 }
 const canClosePeriod=current=>!current.breakActive&&!current.p76PeriodClosed&&!current.shotClockPendingAt&&!current.clockRunning
@@ -2327,10 +2327,8 @@ $('v10NextPartido').addEventListener('click',async()=>{
    overtime?'Preparar':'Cerrar período',overtime?'Empate · '+home+' – '+away:
    home+' – '+away+' · Confirma que se registraron las canastas y sanciones pendientes.');
   if(!confirmed||!user||periodMatchId!==matchId)return;
-  const operator=getAuth(getApp()).currentUser?.uid;
-  if(!operator)return;
   const action=overtime?'overtime':'close';
-  const operation={id:[matchId,key,action].join(':'),operator,matchId,period:key,action,home,away};
+  const operation={id:[matchId,key,action].join(':'),matchId,period:key,action,home,away};
   const now=window.p76MainClock.now();
   const result=await runTransaction(p76ShotGameRef,current=>{
    if(current===null)return null;
