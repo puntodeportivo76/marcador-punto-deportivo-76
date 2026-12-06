@@ -1417,7 +1417,7 @@ function breakClockChange(current,now,pause){
   ?{breakEndAt:null,breakPaused:true,breakPausedMs:remaining,breakPausedSeconds:Math.ceil(remaining/1000)}
   :{breakEndAt:now+remaining,breakPaused:false,breakPausedMs:null,breakPausedSeconds:0};
 }
-window.p76Timing={timingConfig,nextTimedState,periodKey,canClosePeriod,canPrepareOvertime,confirmedPeriodState,breakClockChange,timeoutLimit,timeoutBalance,timeoutAction};
+window.p76Timing={timingConfig,nextTimedState,periodKey,canClosePeriod,canPrepareOvertime,confirmedPeriodState,breakClockChange,timeoutLimit,timeoutBalance,timeoutAction,clearTimeoutState};
 const breakDisplay=document.createElement("div");
 breakDisplay.id="p76TimingBreakDisplay";
 breakDisplay.hidden=true;
@@ -1839,7 +1839,7 @@ $('p76StartMatch').onclick=async()=>{
   if(!await confirmMatch('¿Preparar partido?','Preparar',detail)||!user)return;
   const createdAt=Date.now();
   const id='partido_'+createdAt+'_'+crypto.randomUUID().slice(0,8);
-  const initialGame={...clearTimeoutState,p76MatchTiming:matchTiming,overtimeNumber:0,p76FirstClockStarted:false,p76PeriodMatchId:id,p76PeriodClosed:false,p76PeriodResults:null,
+  const initialGame={...window.p76Timing.clearTimeoutState,p76MatchTiming:matchTiming,overtimeNumber:0,p76FirstClockStarted:false,p76PeriodMatchId:id,p76PeriodClosed:false,p76PeriodResults:null,
    homeScore:0,awayScore:0,homeFouls:0,awayFouls:0,
    homeTimeouts:0,awayTimeouts:0,possession:'none',ballControlTeam:'none',throwInTeam:'none',alternatingThrowIn:false,
    q:1,...window.p76MainClock.fields(matchTiming.period*1000),p76PeriodDurationSeconds:matchTiming.period,
@@ -1927,7 +1927,7 @@ async function finishMatch(administrative){
      ...window.p76MainClock.fields(600000),shotClockRemainingMs:24000,shotClockSeconds:24,shotClockRunning:false,
      shotClockEndAt:null,shotClockSide:'none',shotClockResumeOnMainStart:false,shotClockExpiredSide:null,
      shotClockExpiredUntil:null,shotClockPendingAt:null,shotClockPendingSide:null,periodExpiredUntil:null,breakActive:false,breakEndAt:null,
-     ...clearTimeoutState,p76PeriodClosed:false,p76PeriodMatchId:null,p76PeriodResults:null,p76ClearedAfterFinish:true},
+     ...window.p76Timing.clearTimeoutState,p76PeriodClosed:false,p76PeriodMatchId:null,p76PeriodResults:null,p76ClearedAfterFinish:true},
     teamIntroOverlay:{...data.teamIntroOverlay,homeName:'',awayName:'',homeLogo:'',awayLogo:''}};
   },{applyLocally:false});
   if(!result.committed||result.snapshot.child('p76Jugadores/ultimoPartidoFinalizado/id').val()!==current.id){
