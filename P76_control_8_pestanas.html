@@ -1138,7 +1138,7 @@ html,body{overflow-x:hidden!important}
 #controls [id^="p76V57TimeoutOverlay"] { display:none!important; }
 #controls button:disabled, #controls button[aria-disabled="true"] {background:#d9dce1!important;color:#505761!important;border-color:#a9afb6!important;opacity:1!important;cursor:not-allowed!important;}
 </style>
-<style id="p76-v91-status">#controls #v10TeamStatus{font-size:12px!important;font-weight:700!important;min-height:17px!important;color:#fff!important;white-space:normal!important}#controls #v10CatalogSave:disabled{background:#d4d7db!important;color:#4c5560!important;opacity:1!important}</style><style id="p76-v92-logo-visible">#controls img#p76lmLogoHome,#controls img#p76lmLogoAway{object-fit:contain!important;max-width:100%!important;max-height:100%!important;visibility:visible!important;opacity:1!important}</style><style>#controls .p76-foul-count{font-size:10px;line-height:1.2;text-align:center;color:#d4e6f1;margin:0 0 3px}#controls .p76-foul-count.p76-penalty{color:#ffae78;font-weight:700}#p76FoulType{max-width:100%;margin:0 0 8px}</style></head>
+<style id="p76-v91-status">#controls #v10TeamStatus{font-size:12px!important;font-weight:700!important;min-height:17px!important;color:#fff!important;white-space:normal!important}#controls #v10CatalogSave:disabled{background:#d4d7db!important;color:#4c5560!important;opacity:1!important}</style><style id="p76-v92-logo-visible">#controls img#p76lmLogoHome,#controls img#p76lmLogoAway{object-fit:contain!important;max-width:100%!important;max-height:100%!important;visibility:visible!important;opacity:1!important}</style><style>#controls .p76-foul-count{font-size:10px;line-height:1.2;text-align:center;color:#d4e6f1;margin:0 0 3px}#controls .p76-foul-count.p76-penalty{color:#ffae78;font-weight:700}#p76FoulType,#p76FoulPenalty{max-width:100%;margin:0 0 8px}#p76FoulDialog label{display:block}</style></head>
 <style>
 #p76TimingBreakDisplay{background:#168348;color:#fff;padding:12px;text-align:center;font-size:clamp(18px,4vw,42px);font-weight:800}
 #controls #p76PartidoPreview{position:relative}
@@ -1268,7 +1268,7 @@ html.p76OverlayMode #p76TimingBreakDisplay:not([hidden]){position:fixed;inset:0;
 </section>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
-import {getDatabase,ref,onValue,set,get,update,runTransaction} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
+import {getDatabase,ref,onValue,set,get,update,runTransaction,push} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 const app=initializeApp({apiKey:"AIzaSyDWTIbXWPi7vfne3A3B8QE_oNOm1I_XBIM",authDomain:"p76---desarrollo.firebaseapp.com",databaseURL:"https://p76---desarrollo-default-rtdb.firebaseio.com",projectId:"p76---desarrollo",storageBucket:"p76---desarrollo.firebasestorage.app",messagingSenderId:"913715932465",appId:"1:913715932465:web:8593f2318c24cf9efe9410"});
 const db=getDatabase(app),gameRef=ref(db,"marcador"),auth=getAuth(app);
@@ -1544,7 +1544,7 @@ const collectiveCount=(game,side)=>Math.max(0,Number(game[side+"Fouls"])||0);
 window.p76CollectiveCount=collectiveCount;
 function foulGuidance(game,side,type){
  if(type==="bench")return "Técnica de banca · sin cargo colectivo.";
- if(type==="special")return "Falta de jugador · aplica la sanción arbitral.";
+ if(type!=="personal")return "Falta de jugador · aplica la sanción arbitral.";
  if(game.ballControlTeam===side)return "Equipo con control del balón · saque rival.";
  if(collectiveCount(game,side)>=4&&game.ballControlTeam===(side==="home"?"away":"home"))return "Personal defensiva · 2 libres si lo confirma el árbitro.";
  return "Aplica la sanción indicada por el árbitro.";
@@ -1553,19 +1553,26 @@ let foulDialog;
 async function registerCollectiveFoul(side){
  if(!authUser||!state.p76PeriodMatchId||foulDialog?.open)return false;
  const matchId=state.p76PeriodMatchId;
+ const select=$(side==="home"?"v5HomePlayer":"v5AwayPlayer");
+ const playerId=select?.dataset.match===matchId?select.value:"";
  if(!foulDialog){
   foulDialog=document.createElement("dialog");
   foulDialog.id="p76FoulDialog";
   foulDialog.setAttribute("aria-labelledby","p76FoulTitle");
-  foulDialog.innerHTML='<form method="dialog"><h2 id="p76FoulTitle"></h2><label>Tipo de falta <select id="p76FoulType"><option value="personal">Personal sin tiro</option><option value="special">De jugador · tiro, técnica, antideportiva o descalificante</option><option value="bench">Técnica de banca</option></select></label><p id="p76FoulGuide"></p><div class="p76-dialog-actions"><button value="cancel" autofocus>Cancelar</button><button id="p76FoulConfirm" value="confirm">Registrar</button></div></form>';
+  foulDialog.innerHTML='<form method="dialog"><h2 id="p76FoulTitle"></h2><label>Jugadora <strong id="p76FoulPlayer"></strong></label><label>Tipo de falta <select id="p76FoulType"><option value="personal">Personal sin tiro</option><option value="shooting">En acción de tiro</option><option value="technical">Técnica de jugadora</option><option value="unsportsmanlike">Antideportiva</option><option value="disqualifying">Descalificante</option><option value="bench">Técnica de banca</option></select></label><label>Sanción <select id="p76FoulPenalty" required><option value="">Selecciona la decisión arbitral</option><option value="throwIn">Saque rival</option><option value="one">1 tiro libre</option><option value="two">2 tiros libres</option><option value="three">3 tiros libres</option><option value="oneAndThrow">1 tiro libre y saque</option><option value="twoAndThrow">2 tiros libres y saque</option><option value="threeAndThrow">3 tiros libres y saque</option><option value="offset">Sanciones compensadas</option><option value="other">Otra decisión arbitral</option></select></label><p id="p76FoulGuide"></p><div class="p76-dialog-actions"><button value="cancel" autofocus>Cancelar</button><button id="p76FoulConfirm" value="confirm">Registrar</button></div></form>';
   $("remotePanel").append(foulDialog);
  }
  const picker=$("p76FoulType");
  picker.value="personal";
+ $("p76FoulPlayer").textContent=playerId?select.selectedOptions[0].textContent:"Sin jugadora";
+ const penalty=$("p76FoulPenalty");
+ penalty.value="";
  $("p76FoulTitle").textContent="Falta · "+(side==="home"?"Local":"Visita");
  picker.onchange=()=>{
   $("p76FoulGuide").textContent=foulGuidance(state,side,picker.value);
   $("p76FoulConfirm").textContent=picker.value==="bench"?"Aceptar":"Registrar";
+  penalty.disabled=picker.value==="bench";
+  penalty.required=!!playerId&&!penalty.disabled;
  };
  picker.onchange();
  foulDialog.returnValue="";
@@ -1577,15 +1584,74 @@ async function registerCollectiveFoul(side){
   if(notice)notice.textContent="Técnica de banca · saldo colectivo intacto.";
   return false;
  }
+ const captured={type:picker.value,penalty:penalty.value,period:state.q, overtime:Number(state.overtimeNumber)||0,
+  clockMs:mainClockMs(state),recordedAt:clockNow()};
+ const eventId=push(ref(db,"p76Jugadores")).key;
  try{
-  const result=await runTransaction(gameRef,current=>{
-   if(!current||current.p76PeriodMatchId!==matchId||current.breakActive||current.p76PeriodClosed)return;
-   return {...current,[side+"Fouls"]:collectiveCount(current,side)+1};
+  const result=await runTransaction(ref(db),root=>{
+   const game=root?.marcador,players=root?.p76Jugadores;
+   if(!game||players?.partidoActual?.id!==matchId||game.p76PeriodMatchId!==matchId||game.breakActive||game.p76PeriodClosed
+    ||game.q!==captured.period||(Number(game.overtimeNumber)||0)!==captured.overtime)return;
+   if(playerId){
+    const team=players.nominas?.[matchId]?.[side]?.players||[];
+    if(!Object.values(team).some(player=>player?.id===playerId))return;
+    const all=players.estadisticas??={};
+    const match=all[matchId]??={};
+    const group=match[side]??={};
+    const stat=group[playerId]??={};
+    const count=Number(stat.fouls)||0;
+    if(count>=5)return;
+    stat.fouls=count+1;
+    (stat.foulEvents??={})[eventId]={...captured,playerId};
+   }else{
+    const all=players.estadisticas??={};
+    const match=all[matchId]??={};
+    const group=match[side]??={};
+    const unattributed=group.__team??={};
+    (unattributed.foulEvents??={})[eventId]={...captured};
+   }
+   game[side+"Fouls"]=collectiveCount(game,side)+1;
+   return root;
   },{applyLocally:false});
-  return result.committed;
+  if(!result.committed){window.p76FoulFeedback("No se registró. Revisa la jugadora y el período.",true);return false;}
+  const count=result.snapshot.val()?.p76Jugadores?.estadisticas?.[matchId]?.[side]?.[playerId]?.fouls;
+  if(count>=4)window.p76FoulFeedback(count===5?"5 faltas · Jugadora excluida.":"4 faltas · Una más y queda excluida.");
+  return true;
  }catch(error){
-  console.error("P76 falta colectiva:",error);
+  console.error("P76 falta individual:",error);
+  window.p76FoulFeedback("No se pudo registrar la falta.",true);
   return false;
+ }
+}
+
+async function undoCollectiveFoul(side){
+ if(!authUser||!state.p76PeriodMatchId)return;
+ const id=state.p76PeriodMatchId;
+ const correctedAt=clockNow();
+ try{
+  await runTransaction(ref(db),root=>{
+   const game=root?.marcador;
+   if(!game||game.p76PeriodMatchId!==id||game.p76PeriodClosed||game.breakActive||collectiveCount(game,side)===0)return;
+   const team=root.p76Jugadores?.estadisticas?.[id]?.[side]||{};
+   let latest=null;
+   for(const stat of Object.values(team)){
+    for(const foul of Object.values(stat.foulEvents||{})){
+     const currentBucket=Number(game.q)===4||game.q==="EX";
+     const foulBucket=Number(foul.period)===4||foul.period==="EX";
+     if(foul.correctedAt||(!currentBucket||!foulBucket)&&String(foul.period)!==String(game.q))continue;
+     if(!latest||foul.recordedAt>=latest.foul.recordedAt)latest={stat,foul};
+    }
+   }
+   if(latest){
+    latest.foul.correctedAt=correctedAt;
+    if(latest.foul.playerId)latest.stat.fouls=Math.max(0,(Number(latest.stat.fouls)||0)-1);
+   }
+   game[side+"Fouls"]=collectiveCount(game,side)-1;
+   return root;
+  },{applyLocally:false});
+ }catch(error){
+  console.error("P76 corrección de falta:",error);
+  window.p76FoulFeedback("No se pudo corregir la falta.",true);
  }
 }
 const scoreWrites=new WeakMap();
@@ -1615,7 +1681,7 @@ if(control){
  $("hi").oninput=()=>editH=true;$("ai").oninput=()=>editA=true;$("ci").oninput=()=>editC=true;$("hc").oninput=()=>save({...state,homeColor:$("hc").value});$("ac").oninput=()=>save({...state,awayColor:$("ac").value});
  $("hm").onclick=()=>save({homeScore:Math.max(0,(state.homeScore||0)-1)});$("h1").onclick=event=>scoreWrites.set(event,recordBasket("home",1));$("h2").onclick=event=>scoreWrites.set(event,recordBasket("home",2));$("h3").onclick=event=>scoreWrites.set(event,recordBasket("home",3));
  $("am").onclick=()=>save({awayScore:Math.max(0,(state.awayScore||0)-1)});$("a1").onclick=event=>scoreWrites.set(event,recordBasket("away",1));$("a2").onclick=event=>scoreWrites.set(event,recordBasket("away",2));$("a3").onclick=event=>scoreWrites.set(event,recordBasket("away",3));
- $("hfm").onclick=()=>save({homeFouls:Math.max(0,(state.homeFouls||0)-1)});$("hf").onclick=event=>scoreWrites.set(event,registerCollectiveFoul("home"));$("afm").onclick=()=>save({awayFouls:Math.max(0,(state.awayFouls||0)-1)});$("af").onclick=event=>scoreWrites.set(event,registerCollectiveFoul("away"));
+ $("hfm").onclick=()=>undoCollectiveFoul("home");$("hf").onclick=event=>scoreWrites.set(event,registerCollectiveFoul("home"));$("afm").onclick=()=>undoCollectiveFoul("away");$("af").onclick=event=>scoreWrites.set(event,registerCollectiveFoul("away"));
  async function loadLogo(input,key){const f=input.files&&input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),max=160,scale=Math.min(1,max/Math.max(im.width,im.height));c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));const x=c.getContext("2d");x.fillStyle="#ffffff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);save({...state,[key]:c.toDataURL("image/jpeg",.82)})};im.src=r.result};r.readAsDataURL(f)}
  
  $("sc").onclick=()=>{const seconds=parseClock($("ci").value);if(seconds===null){alert("Usa MM:SS");return}editC=false;save({...state,...clockFields(seconds*1000)});};
@@ -1802,6 +1868,7 @@ function showMatchNotice(message,error=false){
  matchNotice.classList.toggle('p76-match-error',error);
  if(!error)matchNoticeTimer=setTimeout(()=>{matchNotice.textContent='';},3500);
 }
+window.p76FoulFeedback=showMatchNotice;
 function confirmMatch(title,action,detail='',administrative=false,shotResolution=false,possessionAction=false){
  if(matchDialog.open)return Promise.resolve(false);
  $('p76MatchDialogTitle').textContent=title;
@@ -2398,7 +2465,7 @@ async function p76RenderStats(){
   for(const p of list){
    const st=stats[p.id]||{};const ft=Number(st.ft)||0,two=Number(st.two)||0,three=Number(st.three)||0,fouls=Number(st.fouls)||0,pts=Math.max(0,ft+two*2+three*3+(Number(st.pointsAdjustment)||0));
    totals.ft+=ft;totals.two+=two;totals.three+=three;totals.pts+=pts;totals.fouls+=fouls;
-   const tr=document.createElement('tr');[p.number||'—',p.name||'Sin nombre',ft,two,three,pts,fouls].forEach(x=>addCell(tr,x));body.appendChild(tr);
+   const tr=document.createElement('tr');[p.number||'—',p.name||'Sin nombre',ft,two,three,pts,fouls>=5?fouls+' · Excluida':fouls].forEach(x=>addCell(tr,x));body.appendChild(tr);
   }
   if(!list.length)body.innerHTML='<tr><td colspan="7">No se encontró una nómina ni un catálogo para este equipo. Revisa el nombre y categoría en Equipos / Jugadores.</td></tr>';
   const tr=document.createElement('tr');['','TOTAL',totals.ft,totals.two,totals.three,totals.pts,totals.fouls].forEach(x=>addCell(tr,x));foot.replaceChildren(tr);
@@ -2500,6 +2567,7 @@ async function v5LoadPlayers(){
  const seq=++v13PlayerLoadSeq;
  const matchSnap=await get(ref(db,'p76Jugadores/partidoActual')).catch(e=>{console.warn('Partido actual no disponible',e);return null});
  const match=matchSnap?.val()||{},mid=match.id||'preparacion';
+ const stats=match.started?(await get(ref(db,`p76Jugadores/estadisticas/${mid}`))).val()||{}:{};
  for(const [teamSide,id] of [['home','v5HomePlayer'],['away','v5AwayPlayer']]){
   const el=$(id);if(!el)continue;
   const previous=el.value;
@@ -2508,7 +2576,10 @@ async function v5LoadPlayers(){
   if(seq!==v13PlayerLoadSeq)return;
   if(list.length){
    el.replaceChildren(new Option('Sin jugadora',''));
-   for(const p of list){if(p?.id)el.add(new Option(`${p.number||'—'} · ${p.name||'Sin nombre'}`,p.id))}
+   for(const p of list){
+    const fouls=Number(stats[teamSide]?.[p?.id]?.fouls)||0;
+    if(p?.id&&fouls<5)el.add(new Option(`${p.number||'—'} · ${p.name||'Sin nombre'}${fouls===4?' · 4 faltas':''}`,p.id));
+   }
    if([...el.options].some(o=>o.value===previous))el.value=previous;
   }else if(errors.length){
    // Do not clear the previously loaded roster when a Firebase read is denied.
@@ -2523,8 +2594,8 @@ async function v5LoadPlayers(){
 }
 
 for(const [id,side,key,points] of [
- ['h1','home','ft',1],['h2','home','two',2],['h3','home','three',3],['hf','home','fouls',0],
- ['a1','away','ft',1],['a2','away','two',2],['a3','away','three',3],['af','away','fouls',0]]){
+ ['h1','home','ft',1],['h2','home','two',2],['h3','home','three',3],
+ ['a1','away','ft',1],['a2','away','two',2],['a3','away','three',3]]){
  const b=$(id);if(!b)continue;
  b.addEventListener('click',async event=>{
   const select=$(side==='home'?'v5HomePlayer':'v5AwayPlayer');
@@ -2542,8 +2613,7 @@ for(const [id,side,key,points] of [
 // v17: registrar correcciones negativas individuales sin duplicar cambios del marcador.
 // Los botones originales ya modifican el marcador; esta lógica solo toca estadisticas.
 for(const [buttonId,teamSide,kind] of [
- ['hm','home','points'],['am','away','points'],
- ['hfm','home','fouls'],['afm','away','fouls']
+ ['hm','home','points'],['am','away','points']
 ]){
  const button=$(buttonId);
  if(!button)continue;
@@ -2576,9 +2646,13 @@ for(const id of ['v5HomePlayer','v5AwayPlayer'])$(id)?.addEventListener('focus',
 document.querySelector('#p76Tabs button[data-tab="1"]')?.addEventListener('click',()=>v5LoadPlayers().catch(console.warn));
 onAuthStateChanged(auth,u=>{if(u)v5LoadPlayers().catch(console.warn)});
 window.p76ObserveCurrentMatch(()=>{if(user)v5LoadPlayers().catch(console.warn)});
+let lastFoulKey='';
 const v5set=(id,v)=>{const el=$(id);if(el)el.textContent=String(v??'—')};
 onValue(ref(db,'marcador'),snap=>{
  const m=snap.val()||{};
+ const foulKey=JSON.stringify([m.p76PeriodMatchId,m.homeFouls,m.awayFouls]);
+ if(user&&foulKey!==lastFoulKey)v5LoadPlayers().catch(console.warn);
+ lastFoulKey=foulKey;
  for(const [id,key] of [['v5hs','homeScore'],['v5as','awayScore'],['v5hf','homeFouls'],['v5af','awayFouls'],['v5ht','homeTimeouts'],['v5at','awayTimeouts']])v5set(id,m[key]||0);
  v5set('v5period',m.q==='EX'?'OT'+(Number(m.overtimeNumber)||1):'P'+(m.q||1));
  v5set('v5pos',m.possession==='home'?'← LOCAL':m.possession==='away'?'VISITA →':'Sin posesión');
