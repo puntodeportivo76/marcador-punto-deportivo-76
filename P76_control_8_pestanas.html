@@ -1138,7 +1138,7 @@ html,body{overflow-x:hidden!important}
 #controls [id^="p76V57TimeoutOverlay"] { display:none!important; }
 #controls button:disabled, #controls button[aria-disabled="true"] {background:#d9dce1!important;color:#505761!important;border-color:#a9afb6!important;opacity:1!important;cursor:not-allowed!important;}
 </style>
-<style id="p76-v91-status">#controls #v10TeamStatus{font-size:12px!important;font-weight:700!important;min-height:17px!important;color:#fff!important;white-space:normal!important}#controls #v10CatalogSave:disabled{background:#d4d7db!important;color:#4c5560!important;opacity:1!important}</style><style id="p76-v92-logo-visible">#controls img#p76lmLogoHome,#controls img#p76lmLogoAway{object-fit:contain!important;max-width:100%!important;max-height:100%!important;visibility:visible!important;opacity:1!important}</style><style>#controls .p76-foul-count{font-size:10px;line-height:1.2;text-align:center;color:#d4e6f1;margin:0 0 3px}#controls .p76-foul-count.p76-penalty{color:#ffae78;font-weight:700}#p76FoulType,#p76FoulPenalty{max-width:100%;margin:0 0 8px}#p76FoulDialog label{display:block}</style></head>
+<style id="p76-v91-status">#controls #v10TeamStatus{font-size:12px!important;font-weight:700!important;min-height:17px!important;color:#fff!important;white-space:normal!important}#controls #v10CatalogSave:disabled{background:#d4d7db!important;color:#4c5560!important;opacity:1!important}</style><style id="p76-v92-logo-visible">#controls img#p76lmLogoHome,#controls img#p76lmLogoAway{object-fit:contain!important;max-width:100%!important;max-height:100%!important;visibility:visible!important;opacity:1!important}</style><style>#controls .p76-foul-count{font-size:10px;line-height:1.2;text-align:center;color:#d4e6f1;margin:0 0 3px}#controls .p76-foul-count.p76-penalty{color:#ffae78;font-weight:700}#p76FoulType,#p76FoulPenalty{max-width:100%;margin:0 0 8px}#p76FoulDialog label{display:block}</style><style>#p76HistoryDialog label{display:block;margin:0 0 7px}#p76HistoryDialog select,#p76HistoryDialog input{max-width:100%;width:100%;box-sizing:border-box}</style></head>
 <style>
 #p76TimingBreakDisplay{background:#168348;color:#fff;padding:12px;text-align:center;font-size:clamp(18px,4vw,42px);font-weight:800}
 #controls #p76PartidoPreview{position:relative}
@@ -1263,7 +1263,7 @@ html.p76OverlayMode #p76TimingBreakDisplay:not([hidden]){position:fixed;inset:0;
 <div class="v8-points" id="v8AwayScore">0</div>
 <div class="v8-team v8-visit"><span class="v8-color" id="v8AwayColor"></span><div class="v8-name" id="v8AwayName">VISITA</div><div class="v8-sub">FALTAS <b id="v8AwayFouls">0</b> · T <b id="v8AwayTimeouts">0</b></div></div>
 </div></div><a class="p76-extra-btn" href="?view=scoreboard" rel="noopener" target="_blank">Abrir marcador en pantalla</a></div></div><div class="p76-tabpanel" data-panel="6"><div class="p76-group" id="p76Players"><div class="v6rosterlayout"><div class="v6rosterleft"><h3>Equipo y categoría</h3><label>Equipo<select id="p76Team"><option value="home">LOCAL</option><option value="away">VISITA</option></select></label><label>Categoría<input id="p76Category" placeholder="U13" value="U13"/></label><p class="p76-help" id="p76PlayerStatus">Inicia sesión para cargar el catálogo.</p><p class="p76-help">Máximo 12 jugadoras por equipo. Guarda la nómina antes del partido.</p></div><div class="v6rosterright"><div class="v6rosterhead">Editar jugadoras</div><div class="v6nav"><button id="v6Prev">◀</button><span id="v6Index">Jugadora 0 de 0</span><button id="v6Next">▶</button></div><div id="p76Roster"></div><div class="v7rosteractions"><div class="p76-grid-two"><button class="p76-extra-btn" id="p76AddPlayer">+ Nueva jugadora</button><button class="p76-extra-btn" id="p76SaveRoster">Guardar nómina</button></div><div class="p76-grid-two"><button class="p76-extra-btn" id="p76Export">Descargar CSV</button><label class="p76-extra-btn">Importar CSV <input accept=".csv,text/csv" id="p76Import" style="display:none" type="file"/></label></div></div></div></div></div></div>
-<div class="p76-tabpanel" data-panel="8"><div class="p76-group p76-statistics"><div class="p76-stats-toolbar"><strong>ESTADÍSTICAS POR JUGADORA</strong><label>Equipo <select id="p76StatsTeam"><option value="home">LOCAL</option><option value="away">VISITA</option></select></label><button class="p76-extra-btn" id="p76StatsRefresh" type="button">Actualizar</button><button class="p76-extra-btn" id="p76RepairRoster" type="button">Recuperar nómina</button><button class="p76-extra-btn" id="p76DownloadMatch" type="button" disabled title="Disponible al finalizar el partido">Descargar</button></div><p id="p76StatsStatus" class="p76-help">Selecciona un equipo para consultar sus estadísticas.</p><div class="p76-stats-scroll"><table class="p76-stats-table"><thead><tr><th>N.º</th><th>Jugadora</th><th>+1</th><th>+2</th><th>+3</th><th>PTS</th><th>Faltas</th></tr></thead><tbody id="p76StatsRows"><tr><td colspan="7">Sin datos cargados</td></tr></tbody><tfoot id="p76StatsTotals"></tfoot></table></div><p class="p76-help">+1, +2 y +3 son canastas registradas. PTS incluye los ajustes por descuentos de −1. Los puntos del equipo sin jugadora seleccionada no se asignan individualmente.</p></div></div><div class="p76-tabpanel" data-panel="7"><div class="p76-group p76-settings"><h3>Configuración y acceso</h3><p>Administración de la sesión del control remoto.</p><p id="p76SessionInfo">Sesión activa</p><button class="p76-extra-btn" id="p76AdministrativeClose" type="button" disabled>Cierre administrativo</button><button class="p76-extra-btn" id="p76LogoutSettings" type="button">Cerrar sesión</button></div></div><div class="footer">CONTROL REMOTO • PUNTO DEPORTIVO 76</div>
+<div class="p76-tabpanel" data-panel="8"><div class="p76-group p76-statistics"><div class="p76-stats-toolbar"><strong>ESTADÍSTICAS POR JUGADORA</strong><label>Equipo <select id="p76StatsTeam"><option value="home">LOCAL</option><option value="away">VISITA</option></select></label><button class="p76-extra-btn" id="p76StatsRefresh" type="button">Actualizar</button><button class="p76-extra-btn" id="p76RepairRoster" type="button">Recuperar nómina</button><button class="p76-extra-btn" id="p76DownloadMatch" type="button" disabled title="Disponible al finalizar el partido">Descargar</button></div><p id="p76StatsStatus" class="p76-help">Selecciona un equipo para consultar sus estadísticas.</p><div class="p76-stats-scroll"><table class="p76-stats-table"><thead><tr><th>N.º</th><th>Jugadora</th><th>+1</th><th>+2</th><th>+3</th><th>PTS</th><th>Faltas</th></tr></thead><tbody id="p76StatsRows"><tr><td colspan="7">Sin datos cargados</td></tr></tbody><tfoot id="p76StatsTotals"></tfoot></table></div><p class="p76-help">+1, +2 y +3 son canastas registradas. PTS incluye los ajustes por descuentos de −1. Los puntos del equipo sin jugadora seleccionada no se asignan individualmente.</p></div></div><div class="p76-tabpanel" data-panel="7"><div class="p76-group p76-settings"><h3>Configuración y acceso</h3><p>Administración de la sesión del control remoto.</p><p id="p76SessionInfo">Sesión activa</p><button class="p76-extra-btn" id="p76AdministrativeClose" type="button" disabled>Cierre administrativo</button><button class="p76-extra-btn" id="p76HistoryOpen" type="button">Historial y correcciones</button><button class="p76-extra-btn" id="p76LogoutSettings" type="button">Cerrar sesión</button></div></div><div class="footer">CONTROL REMOTO • PUNTO DEPORTIVO 76</div>
 </div>
 </section>
 <script type="module">
@@ -1583,6 +1583,9 @@ async function registerCollectiveFoul(side){
   $("p76FoulTitle").textContent=(special?"Falta especial":"Falta")+" · "+(side==="home"?"Local":"Visita");
   $("p76FoulPlayer").textContent=staff?(type==="bench"?"Entrenador principal · cargo de banca (B)":"Entrenador principal · conducta propia (C)"):playerLabel;
   $("p76FoulGuide").textContent=staff?"Cargo al entrenador. Confirma la sanción arbitral.":special&&!playerId?"Selecciona una jugadora antes de registrar.":foulGuidance(state,side,type);
+  if(profile==="fiba2026"&&(type==="technical"||staff)){
+   $("p76FoulGuide").textContent+=" FIBA · 1 tiro libre al rival. Confirma el fallo.";
+  }
   $("p76FoulConfirm").disabled=special&&!staff&&!playerId;
   penalty.required=special||!!playerId;
  };
@@ -1734,6 +1737,121 @@ async function recordBasket(side,points){
   console.error("P76 puntuación:",error);
   window.p76FoulFeedback("No se pudo guardar el puntaje.",true);
  }
+}
+function historyEntries(stats){
+ const entries=[];
+ for(const side of ["home","away"]){
+  for(const [owner,record] of Object.entries(stats?.[side]||{})){
+   for(const [id,event] of Object.entries(record.foulEvents||{}))entries.push({id,side,owner,kind:"foul",event});
+   for(const [id,event] of Object.entries(record.scoreEvents||{}))entries.push({id,side,owner,kind:"score",event});
+  }
+ }
+ return entries.sort((a,b)=>b.event.recordedAt-a.event.recordedAt);
+}
+function applyHistoryCorrection(root,matchId,entry,next,reason,operator,now){
+ const game=root?.marcador,players=root?.p76Jugadores;
+ if(!game||!players?.partidoActual?.started||players.partidoActual.id!==matchId||game.p76PeriodMatchId!==matchId)return;
+ const team=players.estadisticas?.[matchId]?.[entry.side];
+ const record=team?.[entry.owner];
+ const event=record?.[entry.kind==="score"?"scoreEvents":"foulEvents"]?.[entry.id];
+ if(!event||event.correctedAt||team.__team?.historyCorrections?.[entry.id])return;
+ const before=entry.kind==="score"?event.points:1;
+ if(next===before)return;
+ if(entry.kind==="score"){
+  const key=entry.side+"Score",pointKey=entry.side+"Points",delta=next-before;
+  if(Number(game[key])+delta<0)return;
+  const closed=Object.entries(game.p76PeriodResults||{}).sort((a,b)=>a[1].closedAt-b[1].closedAt);
+  const index=closed.findIndex(([key])=>key===event.period);
+  if(index<0&&event.period!==periodKey(game))return;
+  if(index>=0){
+   const oldPartial=closed[index][1][pointKey]??Number(closed[index][1][key])-Number(closed[index-1]?.[1]?.[key]??0);
+   if(oldPartial+delta<0)return;
+   closed[index][1][pointKey]=oldPartial+delta;
+   for(const [,row] of closed.slice(index))row[key]=Number(row[key])+delta;
+  }
+  const player=event.playerId?team[event.playerId]:null;
+  if(player){
+   if(before>0){
+    const oldStat={1:"ft",2:"two",3:"three"}[before];
+    if(!(Number(player[oldStat])>0))return;
+    player[oldStat]-=1;
+   }else player.pointsAdjustment=(Number(player.pointsAdjustment)||0)-before;
+   if(next>0){
+    const newStat={1:"ft",2:"two",3:"three"}[next];
+    player[newStat]=(Number(player[newStat])||0)+1;
+   }
+   if(playerPoints(player)<0)return;
+  }
+  game[key]=Number(game[key])+delta;
+ }else if(entry.owner==="__staff"){
+  if(!["B","C"].includes(event.code)||!(Number(record[event.code])>0))return;
+  record[event.code]-=1;
+ }else{
+  if(event.playerId){
+   if(!(Number(record.fouls)>0))return;
+   record.fouls-=1;
+  }
+  const sameQuarter=String(event.period)===String(game.q);
+  const extraBucket=(Number(event.period)===4||event.period==="EX")&&(Number(game.q)===4||game.q==="EX");
+  if(sameQuarter||extraBucket)game[entry.side+"Fouls"]=Math.max(0,collectiveCount(game,entry.side)-1);
+  // F− ignora eventos ya corregidos.
+  event.correctedAt=now;
+ }
+ const ledger=team.__team??={};
+ (ledger.historyCorrections??={})[entry.id]={eventId:entry.id,kind:entry.kind,before,after:next,reason,operator,recordedAt:now};
+ return root;
+}
+if(control){
+ const history=document.createElement("dialog");
+ history.id="p76HistoryDialog";
+ history.setAttribute("aria-labelledby","p76HistoryTitle");
+ history.innerHTML='<form method="dialog"><h2 id="p76HistoryTitle">Historial y correcciones</h2><label>Evento <select id="p76HistoryEvent"></select></label><label>Nuevo valor <select id="p76HistoryValue"></select></label><p id="p76HistoryDetail"></p><label>Motivo <input id="p76HistoryReason" required maxlength="160"></label><div class="p76-dialog-actions"><button value="cancel" formnovalidate autofocus>Volver</button><button id="p76HistorySave" value="save">Guardar corrección</button></div></form>';
+ $("remotePanel").append(history);
+ $("p76HistoryOpen").onclick=async()=>{
+  const matchId=state.p76PeriodMatchId;
+  if(!matchId||!authUser){window.p76FoulFeedback("El historial de correcciones requiere un partido activo.",true);return;}
+  try{
+   const stats=(await get(ref(db,`p76Jugadores/estadisticas/${matchId}`))).val()||{};
+   const roster=(await get(ref(db,`p76Jugadores/nominas/${matchId}`))).val()||{};
+   if(history.open||state.p76PeriodMatchId!==matchId)return;
+   const entries=historyEntries(stats);
+   const picker=$("p76HistoryEvent"),value=$("p76HistoryValue"),reason=$("p76HistoryReason");
+   picker.replaceChildren(...entries.map((entry,index)=>{
+    const event=entry.event;
+    const team=entry.side==="home"?"Local":"Visita";
+    const player=Object.values(roster[entry.side]?.players||{}).find(p=>p.id===event.playerId);
+    const who=player?player.name:entry.owner==="__staff"?"Entrenador":"Sin jugadora";
+    const label=entry.kind==="score"?event.points+" pts":officialFoulCatalog[event.type]||"Falta";
+    const period=entry.kind==="score"?event.period:event.period==="EX"?"OT"+event.overtime:"Q"+event.period;
+    return new Option(period+" · "+fmt(Math.ceil((event.clockMs||0)/1000))+" · "+team+" · "+label+" · "+who,String(index));
+   }));
+   const detail=$("p76HistoryDetail"),save=$("p76HistorySave");
+   picker.onchange=()=>{
+    const entry=entries[Number(picker.value)];
+    const correction=entry?stats[entry.side]?.__team?.historyCorrections?.[entry.id]:null;
+    const before=entry?.kind==="score"?entry.event.points:1;
+    const values=entry?.kind==="score"&&before>0?[0,1,2,3].filter(n=>n!==before):[0];
+    value.replaceChildren(...values.map(n=>new Option(n===0?"Anular":n+" pts",String(n))));
+    save.disabled=!entry||!!entry.event.correctedAt||!!correction;
+    value.disabled=reason.disabled=save.disabled;
+    detail.textContent=!entry?"Aún no hay eventos.":correction?"Anterior: "+correction.before+" · Nuevo: "+correction.after+" · "+correction.reason
+     :entry.event.correctedAt?"Evento ya corregido.":"Valor anterior: "+before+(entry.kind==="score"?" pts":" falta")+".";
+   };
+   picker.onchange();reason.value="";history.returnValue="";
+   history.addEventListener("close",async()=>{
+    if(history.returnValue!=="save"||!authUser)return;
+    const entry=entries[Number(picker.value)],next=Number(value.value),note=reason.value.trim(),operator=authUser.uid;
+    if(!entry||!note||![0,1,2,3].includes(next)||entry.kind==="foul"&&next!==0)return;
+    const now=clockNow();
+    try{
+     const result=await runTransaction(ref(db),root=>root===null?null:applyHistoryCorrection(root,matchId,entry,next,note,operator,now),{applyLocally:false});
+     const saved=result.snapshot.val()?.p76Jugadores?.estadisticas?.[matchId]?.[entry.side]?.__team?.historyCorrections?.[entry.id];
+     window.p76FoulFeedback(result.committed&&saved?"Corrección guardada.":"No se pudo aplicar la corrección.",!(result.committed&&saved));
+    }catch(error){console.error("P76 corrección de historial:",error);window.p76FoulFeedback("No se pudo guardar la corrección.",true);}
+   },{once:true});
+   history.showModal();
+  }catch(error){console.error("P76 historial:",error);window.p76FoulFeedback("No se pudo cargar el historial.",true);}
+ };
 }
 if(control){
  $("hi").oninput=()=>editH=true;$("ai").oninput=()=>editA=true;$("ci").oninput=()=>editC=true;$("hc").oninput=()=>save({...state,homeColor:$("hc").value});$("ac").oninput=()=>save({...state,awayColor:$("ac").value});
@@ -4556,15 +4674,15 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </style>
 
 <style id="p76-match-messages">
-:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog) {
+:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog,#p76HistoryDialog) {
  width: min(340px, calc(100% - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box;
  padding: 14px; border: 2px solid #ff6500; border-radius: 10px;
  background: #071827; color: #fff;
 }
-:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog)::backdrop { background: rgb(0 0 0 / 65%); }
-:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog) h2 { margin: 0 0 8px; font-size: 17px; }
-:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog) p { margin: 0 0 9px; font-size: 14px; }
-:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog) p:empty, #p76MatchNotice:empty, #p76AdministrativeFields[hidden], #p76ShotResolutionField[hidden], #p76TimeoutCancel[hidden] { display: none; }
+:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog,#p76HistoryDialog)::backdrop { background: rgb(0 0 0 / 65%); }
+:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog,#p76HistoryDialog) h2 { margin: 0 0 8px; font-size: 17px; }
+:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog,#p76HistoryDialog) p { margin: 0 0 9px; font-size: 14px; }
+:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog,#p76HistoryDialog) p:empty, #p76MatchNotice:empty, #p76AdministrativeFields[hidden], #p76ShotResolutionField[hidden], #p76TimeoutCancel[hidden] { display: none; }
 #p76ShotResolutionField { display:grid;gap:4px;margin-bottom:8px;font-size:13px; }
 #p76ShotResolution, #p76PossessionChoice { min-width:0;width:100%; }
 #p76PossessionField[hidden] { display:none; }
@@ -4576,12 +4694,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #p76AdministrativeFields { display: grid; gap: 6px; margin-bottom: 8px; }
 #p76AdministrativeFields label { display: grid; gap: 2px; font-size: 12px; }
 #p76AdministrativeFields :is(select,input) { box-sizing: border-box; min-width: 0; width: 100%; }
-:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog) .p76-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
-:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog) button {
+:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog,#p76HistoryDialog) .p76-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog,#p76HistoryDialog) button {
  min-height: 34px; padding: 4px 10px; border: 1px solid #52677b;
  border-radius: 6px; background: #14283c; color: #fff; font-weight: 700;
 }
-:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog) :is(#p76MatchDialogConfirm,#p76TimeoutConfirm,#p76FoulConfirm) { background: #ff6500; color: #071321; }
+:is(#p76MatchDialog,#p76TimeoutDialog,#p76FoulDialog,#p76HistoryDialog) :is(#p76MatchDialogConfirm,#p76TimeoutConfirm,#p76FoulConfirm) { background: #ff6500; color: #071321; }
 #p76MatchNotice {
  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
  z-index: 1200; max-width: calc(100% - 24px); box-sizing: border-box; padding: 6px 12px;
