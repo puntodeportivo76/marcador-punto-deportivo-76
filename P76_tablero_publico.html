@@ -21,14 +21,17 @@ body {min-height:100dvh;display:grid;place-items:center}
 .p76lm-team>strong.p76-score-three{font-size:10cqw;line-height:1}
 .p76lm-separator{position:absolute;top:40%;bottom:33%;left:49.6%;width:.8%;background:#ff6500;border-radius:3px}
 .p76lm-clock{position:absolute;bottom:2%;left:33%;width:34%;text-align:center;font-size:9cqw;font-weight:900;color:#ffb369;line-height:1}
-.p76lm-shot{position:absolute;bottom:3%;width:10%;height:16%;border:1px solid #ddd;border-radius:3px;background:#680b19;display:flex;align-items:center;justify-content:center;font-size:4.3cqw;font-weight:900}.p76lm-shot-home{left:3%}.p76lm-shot-away{right:3%}
+.p76lm-shot{position:absolute;bottom:3%;width:10%;height:16%;border:1px solid #ddd;border-radius:3px;background:#680b19;display:flex;align-items:center;justify-content:center;font-size:4.3cqw;font-weight:900}.p76lm-shot-home{left:var(--board-side-inset)}.p76lm-shot-away{right:var(--board-side-inset)}
 .p76lm-arrow{position:absolute;bottom:2%;font-size:8.5cqw;font-weight:900;color:#34485d;line-height:1}.p76lm-arrow-home{left:20%}.p76lm-arrow-away{right:20%}.p76lm-arrow.active{color:#45ff42}
 .p76lm-shot.inactive{opacity:.55}.p76lm-shot.active{opacity:1;border-color:#ffb369!important;color:white!important}
-#p76LargeMini {width:min(100vw,177.7778dvh);border-radius:0}
-.p76-team-stats{position:absolute;top:65%;width:26%;display:flex;align-items:center;justify-content:center;gap:1cqw}
-.p76-stat-group{display:flex;align-items:center;gap:.24cqw;white-space:nowrap}
-.p76-stat-label{text-transform:uppercase;font-size:1.25cqw;font-weight:800;line-height:1;margin-inline-end:.28cqw}
-.p76-team-stats.p76lm-right .p76-stat-label{order:1;margin-inline:.28cqw 0}
+#p76LargeMini {--board-side-inset:3%;width:min(100vw,177.7778dvh);border-radius:0}
+.p76-team-stats{position:absolute;top:69%;display:grid;row-gap:.7cqw}
+.p76-team-stats.p76lm-left{left:var(--board-side-inset)}
+.p76-team-stats.p76lm-right{right:var(--board-side-inset)}
+.p76-stat-group{display:flex;align-items:center;gap:.48cqw;white-space:nowrap}
+.p76-stat-label{flex:0 0 5.5cqw;text-transform:uppercase;font-size:1.25cqw;font-weight:800;line-height:1}
+.p76-team-stats.p76lm-right .p76-stat-group{justify-content:flex-end}
+.p76-team-stats.p76lm-right .p76-stat-label{order:1;text-align:right}
 .p76-counter{flex:none;width:1.6cqw;height:1.6cqw;border:max(1px,.1cqw) solid #fff;border-radius:50%;background:#363a40}
 .p76-counter[hidden]{display:none}
 .p76-counter-fouls.active{background:#b21f32}
