@@ -9,18 +9,26 @@
 html,body {margin:0;background:#000;color:#fff;font-family:Arial,sans-serif}
 body {min-height:100dvh;display:grid;place-items:center}
 .p76-large-mini{position:relative;width:100%;aspect-ratio:16/9;background:#000;border:2px solid #ff6500;border-radius:7px;overflow:hidden;color:#fff;font-family:Arial,sans-serif;container-type:inline-size}
-.p76lm-logo{position:absolute;top:4%;width:28%;height:57%;overflow:hidden;display:flex;align-items:center}.p76lm-logo img{width:100%;height:100%;object-fit:contain}.p76lm-left{left:1%}.p76lm-right{right:1%}
+.p76lm-logo{position:absolute;top:14%;width:24%;height:62%;display:grid;place-items:center;padding:1.1cqw}
+.p76lm-logo img{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain}
+.p76lm-left{left:2%}.p76lm-right{right:2%}
 .p76lm-brand{position:absolute;top:4%;left:42%;width:16%;text-align:center;font-size:5cqw;font-weight:1000;font-style:italic;color:#fff;text-shadow:1px 1px #ff6500}.p76lm-brand span{color:#ff6500}
-.p76lm-period{position:absolute;top:21%;left:38%;width:24%;border:1px solid #ff6500;border-radius:4px;text-align:center;font-size:2.5cqw;font-weight:900;padding:1% 0}
-.p76lm-team{position:absolute;top:38%;width:26%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}.p76lm-home{left:23%}.p76lm-away{right:23%}
-.p76lm-team>b{font-size:3.3cqw;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.p76lm-team>strong{font-size:10cqw;line-height:1.05;border:1px solid #444;border-radius:5px;width:95%;font-variant-numeric:tabular-nums}.p76lm-team>small{font-size:1.9cqw;white-space:nowrap}
+.p76lm-period{position:absolute;top:15%;left:39%;width:22%;border:1px solid #ff6500;border-radius:.6cqw;text-align:center;font-size:5.3cqw;line-height:1.1;font-weight:900;padding:.4cqw 0}
+.p76lm-team{position:absolute;top:32%;width:21%;text-align:center;display:grid;justify-items:center;gap:.45cqw}
+.p76lm-home{left:27.8%}.p76lm-away{right:27.8%}
+.p76lm-team>b{font-size:3.2cqw;max-width:100%;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p76lm-team>strong{font-size:13cqw;line-height:1;border:1px solid #444;border-radius:.6cqw;width:100%;font-variant-numeric:tabular-nums}
+.p76lm-team>strong.p76-score-three{font-size:10cqw;line-height:1.3}
 .p76lm-separator{position:absolute;top:42%;bottom:27%;left:49.6%;width:.8%;background:#ff6500;border-radius:3px}
-.p76lm-clock{position:absolute;bottom:2%;left:35%;width:30%;text-align:center;font-size:7cqw;font-weight:900;color:#ffb369;line-height:1}
+.p76lm-clock{position:absolute;bottom:2%;left:33%;width:34%;text-align:center;font-size:9cqw;font-weight:900;color:#ffb369;line-height:1}
 .p76lm-shot{position:absolute;bottom:3%;width:10%;height:16%;border:1px solid #ddd;border-radius:3px;background:#680b19;display:flex;align-items:center;justify-content:center;font-size:4.3cqw;font-weight:900}.p76lm-shot-home{left:3%}.p76lm-shot-away{right:3%}
 .p76lm-arrow{position:absolute;bottom:4%;font-size:6cqw;font-weight:900;color:#34485d;line-height:1}.p76lm-arrow-home{left:21%}.p76lm-arrow-away{right:21%}.p76lm-arrow.active{color:#45ff42}
 .p76lm-shot.inactive{opacity:.55}.p76lm-shot.active{opacity:1;border-color:#ffb369!important;color:white!important}
 #p76LargeMini {width:min(100vw,177.7778dvh);border-radius:0}
-.p76v59-team-stats {display:grid;line-height:1.05}
+.p76v59-team-stats{display:flex;justify-content:center;gap:1.4cqw}
+.p76-counter{display:grid;place-items:center;width:4.3cqw;height:4.3cqw;border:max(1px,.2cqw) solid #fff;border-radius:50%;background:#363a40;color:#fff;font-size:2.5cqw;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.p76-counter-fouls.active{background:#b21f32}
+.p76-counter-times.active{background:#157644}
 .p76lm-logo img:not([src]) {display:none}
 .p76-shot-pending {outline:2px solid #ff6500}
 #boardStatus {position:fixed;z-index:1;top:8px;left:8px;background:#11253b;padding:6px 9px;border-radius:4px;font-size:clamp(10px,2vw,16px)}
@@ -35,9 +43,9 @@ body {min-height:100dvh;display:grid;place-items:center}
 <div class="p76lm-logo p76lm-left"><img id="p76lmLogoHome" alt="Escudo local"></div>
 <div class="p76lm-logo p76lm-right"><img id="p76lmLogoAway" alt="Escudo visitante"></div>
 <div class="p76lm-brand">P<span>76</span></div>
-<div class="p76lm-period" id="p76lmPeriod">1º PERÍODO</div>
-<div class="p76lm-team p76lm-home"><b id="p76lmHome">LOCAL</b><strong id="p76lmScoreHome">0</strong><small class="p76v59-team-stats"><span>FALTAS <span id="p76lmFoulsHome">0</span></span><span>TIEMPOS <span id="p76lmTimesHome">0</span></span></small></div>
-<div class="p76lm-team p76lm-away"><b id="p76lmAway">VISITA</b><strong id="p76lmScoreAway">0</strong><small class="p76v59-team-stats"><span>FALTAS <span id="p76lmFoulsAway">0</span></span><span>TIEMPOS <span id="p76lmTimesAway">0</span></span></small></div>
+<div class="p76lm-period" id="p76lmPeriod">1T</div>
+<div class="p76lm-team p76lm-home"><b id="p76lmHome">LOCAL</b><strong id="p76lmScoreHome">0</strong><small class="p76v59-team-stats"><span class="p76-counter p76-counter-fouls" role="img" aria-label="Faltas: 0" id="p76lmFoulsHome">0</span><span class="p76-counter p76-counter-times" role="img" aria-label="Tiempos fuera usados: 0" id="p76lmTimesHome">0</span></small></div>
+<div class="p76lm-team p76lm-away"><b id="p76lmAway">VISITA</b><strong id="p76lmScoreAway">0</strong><small class="p76v59-team-stats"><span class="p76-counter p76-counter-fouls" role="img" aria-label="Faltas: 0" id="p76lmFoulsAway">0</span><span class="p76-counter p76-counter-times" role="img" aria-label="Tiempos fuera usados: 0" id="p76lmTimesAway">0</span></small></div>
 <div class="p76lm-separator"></div><div class="p76lm-clock" id="p76lmClock">—</div>
 <div class="p76lm-shot p76lm-shot-home" id="p76lmShotHome">24</div><div class="p76lm-shot p76lm-shot-away" id="p76lmShotAway">24</div>
 <div class="p76lm-arrow p76lm-arrow-home" id="p76lmPossHome">◀</div><div class="p76lm-arrow p76lm-arrow-away" id="p76lmPossAway">▶</div>
@@ -70,16 +78,28 @@ function clockLabel(game){
  return fmt(Math.ceil(ms/1000));
 }
 
+function setCounter(id,value,label){
+ const node=$(id),name=label+': '+value;
+ put(id,value);
+ node.classList.toggle('active',value>0);
+ if(node.getAttribute('aria-label')!==name)node.setAttribute('aria-label',name);
+}
+function periodLabel(game){
+ const overtime=Number(game.overtimeNumber)||1;
+ return game.q==='EX'?(overtime>1?'OT'+overtime:'OT'):(Number(game.q)||1)+'T';
+}
 function render(){
  if(!ready)return;
  const m=snapshot;
  for(const [side,suffix] of [['home','Home'],['away','Away']]){
   const cap=side==='home'?'LOCAL':'VISITA';
   put('p76lm'+suffix,(officialNames[side]||m[side+'Name']||cap).toUpperCase());
-  put('p76lmScore'+suffix,clamp(m[side+'Score']));
+  const score=clamp(m[side+'Score']);
+  put('p76lmScore'+suffix,score);
+  $('p76lmScore'+suffix).classList.toggle('p76-score-three',score>=100);
   const fouls=clamp(m[side+'Fouls']);
-  put('p76lmFouls'+suffix,fouls+(fouls>=4?' · En penalización':''));
-  put('p76lmTimes'+suffix,clamp(m[side+'Timeouts']));
+  setCounter('p76lmFouls'+suffix,fouls,'Faltas'+(fouls>=4?' · En penalización':''));
+  setCounter('p76lmTimes'+suffix,clamp(m[side+'Timeouts']),'Tiempos fuera usados');
   const selectedName=(officialNames[side]||m[side+'Name']||'').trim().toUpperCase();
   const match=Object.values(catalogLogos).find(t=>String(t?.name||t?.nombre||'').trim().toUpperCase()===selectedName);
   const validLogo=v=>typeof v==='string'&&/^(https:\/\/|data:image\/)/.test(v);
@@ -88,7 +108,7 @@ function render(){
   if(img){if(typeof source==='string'&&(/^(https:\/\/|data:image\/)/).test(source)){if(img.getAttribute('src')!==source)img.src=source;img.style.display='block'}else{img.removeAttribute('src');img.style.display='none'}}
   $('p76lmPoss'+suffix)?.classList.toggle('active',m.possession===side);
  }
- put('p76lmPeriod',m.q==='EX'?'PRÓRROGA · OT'+(Number(m.overtimeNumber)||1):(m.q||1)+'º PERÍODO');
+ put('p76lmPeriod',periodLabel(m));
  put('p76lmClock',clockLabel(m));
  const seconds=remain(m.shotClockRunning,m.shotClockEndAt,m.shotClockSeconds??24);
  const shotSide=m.shotClockPendingAt?(m.shotClockPendingSide||m.shotClockExpiredSide||m.shotClockSide):m.shotClockSide;
