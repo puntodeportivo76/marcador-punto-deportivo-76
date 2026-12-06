@@ -1551,42 +1551,48 @@ function foulGuidance(game,side,type){
  if(collectiveCount(game,side)>=4&&game.ballControlTeam===(side==="home"?"away":"home"))return "Personal defensiva · 2 libres si lo confirma el árbitro.";
  return "Aplica la sanción indicada por el árbitro.";
 }
+const officialFoulCatalog={
+ personal:"Personal sin tiro",shooting:"En acción de tiro",technical:"Técnica de jugadora (T)",
+ unsportsmanlike:"Antideportiva (U)",disqualifying:"Descalificante de jugadora (D)",
+ bench:"Técnica de banca (B)",coach:"Técnica del entrenador (C)"
+};
+const foulCatalogs={fiba2026:officialFoulCatalog,custom:officialFoulCatalog};
+const staffFoul=type=>type==="bench"||type==="coach";
+function isSpecialFoul(type){return type!=="personal"&&type!=="shooting";}
 let foulDialog;
 async function registerCollectiveFoul(side){
  if(!authUser||!state.p76PeriodMatchId||foulDialog?.open)return false;
  const matchId=state.p76PeriodMatchId;
+ const profile=state.p76MatchTiming?.profile==="fiba2026"?"fiba2026":"custom";
  const select=$(side==="home"?"v5HomePlayer":"v5AwayPlayer");
  const playerId=select?.dataset.match===matchId?select.value:"";
  if(!foulDialog){
   foulDialog=document.createElement("dialog");
   foulDialog.id="p76FoulDialog";
   foulDialog.setAttribute("aria-labelledby","p76FoulTitle");
-  foulDialog.innerHTML='<form method="dialog"><h2 id="p76FoulTitle"></h2><label>Jugadora <strong id="p76FoulPlayer"></strong></label><label>Tipo de falta <select id="p76FoulType"><option value="personal">Personal sin tiro</option><option value="shooting">En acción de tiro</option><option value="technical">Técnica de jugadora</option><option value="unsportsmanlike">Antideportiva</option><option value="disqualifying">Descalificante</option><option value="bench">Técnica de banca</option></select></label><label>Sanción <select id="p76FoulPenalty" required><option value="">Selecciona la decisión arbitral</option><option value="throwIn">Saque rival</option><option value="one">1 tiro libre</option><option value="two">2 tiros libres</option><option value="three">3 tiros libres</option><option value="oneAndThrow">1 tiro libre y saque</option><option value="twoAndThrow">2 tiros libres y saque</option><option value="threeAndThrow">3 tiros libres y saque</option><option value="offset">Sanciones compensadas</option><option value="other">Otra decisión arbitral</option></select></label><p id="p76FoulGuide"></p><div class="p76-dialog-actions"><button value="cancel" autofocus>Cancelar</button><button id="p76FoulConfirm" value="confirm">Registrar</button></div></form>';
+  foulDialog.innerHTML='<form method="dialog"><h2 id="p76FoulTitle"></h2><label>Responsable <strong id="p76FoulPlayer"></strong></label><label>Tipo de falta <select id="p76FoulType"></select></label><label>Sanción <select id="p76FoulPenalty" required><option value="">Selecciona la decisión arbitral</option><option value="throwIn">Saque rival</option><option value="one">1 tiro libre</option><option value="two">2 tiros libres</option><option value="three">3 tiros libres</option><option value="oneAndThrow">1 tiro libre y saque</option><option value="twoAndThrow">2 tiros libres y saque</option><option value="threeAndThrow">3 tiros libres y saque</option><option value="offset">Sanciones compensadas</option><option value="other">Otra decisión arbitral</option></select></label><p id="p76FoulGuide"></p><div class="p76-dialog-actions"><button value="cancel" autofocus>Cancelar</button><button id="p76FoulConfirm" value="confirm">Registrar</button></div></form>';
   $("remotePanel").append(foulDialog);
  }
  const picker=$("p76FoulType");
- picker.value="personal";
- $("p76FoulPlayer").textContent=playerId?select.selectedOptions[0].textContent:"Sin jugadora";
+ picker.replaceChildren(...Object.entries(foulCatalogs[profile]).map(([value,label])=>new Option(label,value)));
+ const playerLabel=playerId?select.selectedOptions[0].textContent:"Sin jugadora";
  const penalty=$("p76FoulPenalty");
  penalty.value="";
- $("p76FoulTitle").textContent="Falta · "+(side==="home"?"Local":"Visita");
  picker.onchange=()=>{
-  $("p76FoulGuide").textContent=foulGuidance(state,side,picker.value);
-  $("p76FoulConfirm").textContent=picker.value==="bench"?"Aceptar":"Registrar";
-  penalty.disabled=picker.value==="bench";
-  penalty.required=!!playerId&&!penalty.disabled;
+  const type=picker.value,staff=staffFoul(type),special=isSpecialFoul(type);
+  $("p76FoulTitle").textContent=(special?"Falta especial":"Falta")+" · "+(side==="home"?"Local":"Visita");
+  $("p76FoulPlayer").textContent=staff?(type==="bench"?"Entrenador principal · cargo de banca (B)":"Entrenador principal · conducta propia (C)"):playerLabel;
+  $("p76FoulGuide").textContent=staff?"Cargo al entrenador. Confirma la sanción arbitral.":special&&!playerId?"Selecciona una jugadora antes de registrar.":foulGuidance(state,side,type);
+  $("p76FoulConfirm").disabled=special&&!staff&&!playerId;
+  penalty.required=special||!!playerId;
  };
  picker.onchange();
  foulDialog.returnValue="";
  foulDialog.showModal();
  const accepted=await new Promise(resolve=>foulDialog.addEventListener("close",()=>resolve(foulDialog.returnValue==="confirm"),{once:true}));
  if(!accepted)return false;
- if(picker.value==="bench"){
-  const notice=$("p76MatchNotice");
-  if(notice)notice.textContent="Técnica de banca · saldo colectivo intacto.";
-  return false;
- }
- const captured={type:picker.value,penalty:penalty.value,period:state.q, overtime:Number(state.overtimeNumber)||0,
+ const staff=staffFoul(picker.value);
+ const captured={type:picker.value,penalty:penalty.value,profile,period:state.q, overtime:Number(state.overtimeNumber)||0,
   clockMs:mainClockMs(state),recordedAt:clockNow()};
  const eventId=push(ref(db,"p76Jugadores")).key;
  try{
@@ -1595,6 +1601,16 @@ async function registerCollectiveFoul(side){
    const game=root?.marcador,players=root?.p76Jugadores;
    if(!game||players?.partidoActual?.id!==matchId||game.p76PeriodMatchId!==matchId||game.breakActive||game.p76PeriodClosed
     ||game.q!==captured.period||(Number(game.overtimeNumber)||0)!==captured.overtime)return;
+   if(staff){
+    const all=players.estadisticas??={};
+    const match=all[matchId]??={};
+    const group=match[side]??={};
+    const staffStats=group.__staff??={};
+    const code=captured.type==="bench"?"B":"C";
+    staffStats[code]=(Number(staffStats[code])||0)+1;
+    (staffStats.foulEvents??={})[eventId]={...captured,code,side,responsible:"headCoach"};
+    return root;
+   }
    if(playerId){
     const team=players.nominas?.[matchId]?.[side]?.players||[];
     if(!Object.values(team).some(player=>player?.id===playerId))return;
@@ -1617,6 +1633,10 @@ async function registerCollectiveFoul(side){
    return root;
   },{applyLocally:false});
   if(!result.committed||!result.snapshot.exists()){window.p76FoulFeedback("No se registró. Revisa la jugadora y el período.",true);return false;}
+  if(staff){
+   window.p76FoulFeedback(captured.type==="bench"?"Técnica de banca (B) registrada.":"Técnica del entrenador (C) registrada.");
+   return true;
+  }
   const count=result.snapshot.val()?.p76Jugadores?.estadisticas?.[matchId]?.[side]?.[playerId]?.fouls;
   if(count>=4)window.p76FoulFeedback(count===5?"5 faltas · Jugadora excluida.":"4 faltas · Una más y queda excluida.");
   return true;
@@ -1638,7 +1658,8 @@ async function undoCollectiveFoul(side){
    if(!game||game.p76PeriodMatchId!==id||game.p76PeriodClosed||game.breakActive||collectiveCount(game,side)===0)return;
    const team=root.p76Jugadores?.estadisticas?.[id]?.[side]||{};
    let latest=null;
-   for(const stat of Object.values(team)){
+   for(const [id,stat] of Object.entries(team)){
+    if(id==="__staff")continue;
     for(const foul of Object.values(stat.foulEvents||{})){
      const currentBucket=Number(game.q)===4||game.q==="EX";
      const foulBucket=Number(foul.period)===4||foul.period==="EX";
@@ -2492,6 +2513,7 @@ async function p76RenderStats(){
   const statSnap=await get(ref(db,`p76Jugadores/estadisticas/${mid}/${team}`)).catch(e=>{errors.push(e.message);return null});
   if(request!==p76StatsRequest)return;
   const stats=statSnap?.val()||{};
+  const staffStats=stats.__staff||{};
   if(finished?.id){
    $('p76StatsTeam').options[0].textContent=finished.homeTeam||'LOCAL';
    $('p76StatsTeam').options[1].textContent=finished.awayTeam||'VISITA';
@@ -2530,6 +2552,12 @@ async function p76RenderStats(){
    }
   }
   if(errors.length)msg.textContent+=' · Algunas consultas Firebase fallaron: '+errors.join('; ');
+  if(staffStats.B||staffStats.C){
+   const row=document.createElement('tr'),cell=document.createElement('td');
+   cell.colSpan=7;
+   cell.textContent='Técnicas del entrenador · B '+(staffStats.B||0)+' · C '+(staffStats.C||0);
+   row.append(cell);foot.append(row);
+  }
   if(finished?.homeScore!=null&&finished.awayScore!=null){
    const label=administrativeKinds[finished.closeKind]||'Resultado final';
    msg.textContent=label+' · '+(finished.homeTeam||'Local')+' '+finished.homeScore+'–'+finished.awayScore+' '+(finished.awayTeam||'Visita')
