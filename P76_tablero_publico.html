@@ -35,6 +35,16 @@ body {min-height:100dvh;display:grid;place-items:center}
 .p76-counter{flex:none;width:1.6cqw;height:1.6cqw;border:max(1px,.1cqw) solid #fff;border-radius:50%;background:#363a40}
 .p76-counter[hidden]{display:none}
 .p76-counter-fouls.active{background:#b21f32}
+.p76-foul-flash .p76-counter-fouls.active{animation:p76-foul-flash .8s ease-in-out 3}
+@keyframes p76-foul-flash{50%{background:#ffb369;border-color:#ffb369;opacity:.4}}
+@media(prefers-reduced-motion:reduce){
+ .p76-foul-flash .p76-counter-fouls.active{animation:none;border-color:#ffb369}
+}
+.p76-board-state .p76lm-period{left:35%;width:30%;font-size:2.6cqw;min-height:5.5cqw;display:grid;place-items:center}
+.p76-board-break .p76lm-clock{color:#72dfae}
+.p76-board-break .p76lm-shot,.p76-board-break .p76lm-arrow,
+.p76-board-final .p76lm-clock,.p76-board-final .p76lm-shot,.p76-board-final .p76lm-arrow,
+.p76-board-final .p76-team-stats{display:none}
 .p76-counter-times.active{background:#157644}
 .p76lm-logo img:not([src]) {display:none}
 .p76-shot-pending {outline:2px solid #ff6500}
@@ -109,29 +119,57 @@ function periodLabel(game){
  const overtime=Number(game.overtimeNumber)||1;
  return game.q==='EX'?(overtime>1?'OT'+overtime:'OT'):(Number(game.q)||1)+'T';
 }
+function boardStatusFor(game,at){
+ const final=game.p76ClearedAfterFinish===true?game.p76PublicResult:null;
+ if(final)return {final,label:final.administrative?'PARTIDO CERRADO':'FIN DEL PARTIDO',clock:''};
+ if(game.breakActive){
+  const milliseconds=game.breakPaused
+   ?Number(game.breakPausedMs??clamp(game.breakPausedSeconds)*1000)
+   :Number(game.breakEndAt)-at;
+  const title=Number(game.breakAfterPeriod)===2?'MEDIO TIEMPO':'DESCANSO';
+  return {breakActive:true,label:title+(game.breakPaused?' · PAUSA':''),clock:fmt(Math.ceil(Math.max(0,milliseconds||0)/1000))};
+ }
+ return {label:periodLabel(game),clock:clockLabel(game)};
+}
+const previousFouls={},flashUntil={};
+function foulFlash(side,match,period,count,at){
+ const before=previousFouls[side];
+ const sameGame=before?.match===match;
+ const samePeriod=before?.period===period;
+ if(!sameGame||!samePeriod||count<5)flashUntil[side]=0;
+ if(sameGame&&samePeriod&&before.count<5&&count>=5)flashUntil[side]=at+2400;
+ previousFouls[side]={match,period,count};
+ return flashUntil[side]>at;
+}
 function render(){
  if(!ready)return;
- const m=snapshot,clockMs=mainClockMs(m);
+ const m=snapshot,at=now(),clockMs=mainClockMs(m,at),view=boardStatusFor(m,at);
+ const board=$('p76LargeMini');
+ board.classList.toggle('p76-board-state',Boolean(view.final||view.breakActive));
+ board.classList.toggle('p76-board-break',Boolean(view.breakActive));
+ board.classList.toggle('p76-board-final',Boolean(view.final));
  for(const [side,suffix] of [['home','Home'],['away','Away']]){
   const cap=side==='home'?'LOCAL':'VISITA';
-  put('p76lm'+suffix,(officialNames[side]||m[side+'Name']||cap).toUpperCase());
-  const score=clamp(m[side+'Score']);
+  const displayName=view.final?.[side+'Name']||officialNames[side]||m[side+'Name']||cap;
+  put('p76lm'+suffix,displayName.toUpperCase());
+  const score=clamp((view.final||m)[side+'Score']);
   put('p76lmScore'+suffix,score);
   $('p76lmScore'+suffix).classList.toggle('p76-score-three',score>=100);
   const fouls=clamp(m[side+'Fouls']);
   setCounter('p76lmFouls'+suffix,fouls,'Faltas: '+fouls+(fouls>=4?' · En penalización':''));
+  $('p76lmFouls'+suffix).classList.toggle('p76-foul-flash',foulFlash(side,m.p76PeriodMatchId,periodLabel(m),fouls,at));
   const {used,available,total}=timeoutIndicators(m,side,clockMs);
   setCounter('p76lmTimes'+suffix,used,`Tiempos fuera: ${used} usados, ${available} disponibles`,total);
-  const selectedName=(officialNames[side]||m[side+'Name']||'').trim().toUpperCase();
+  const selectedName=displayName.trim().toUpperCase();
   const match=Object.values(catalogLogos).find(t=>String(t?.name||t?.nombre||'').trim().toUpperCase()===selectedName);
   const validLogo=v=>typeof v==='string'&&/^(https:\/\/|data:image\/)/.test(v);
-  const source=[officialLogos[side],m[side+'Logo'],match?.logo,match?.logoUrl,match?.escudo].find(validLogo)||'';
+  const source=(view.final?[view.final[side+'Logo'],match?.logo,match?.logoUrl,match?.escudo]:[officialLogos[side],m[side+'Logo'],match?.logo,match?.logoUrl,match?.escudo]).find(validLogo)||'';
   const img=$('p76lmLogo'+suffix);
   if(img){if(typeof source==='string'&&(/^(https:\/\/|data:image\/)/).test(source)){if(img.getAttribute('src')!==source)img.src=source;img.style.display='block'}else{img.removeAttribute('src');img.style.display='none'}}
   $('p76lmPoss'+suffix)?.classList.toggle('active',m.possession===side);
  }
- put('p76lmPeriod',periodLabel(m));
- put('p76lmClock',clockLabel(m));
+ put('p76lmPeriod',view.label);
+ put('p76lmClock',view.clock);
  const seconds=remain(m.shotClockRunning,m.shotClockEndAt,m.shotClockSeconds??24);
  const shotSide=m.shotClockPendingAt?(m.shotClockPendingSide||m.shotClockExpiredSide||m.shotClockSide):m.shotClockSide;
  for(const side of ['home','away']){
