@@ -206,7 +206,8 @@ onValue(ref(db,"teamIntroOverlay"),s=>{
 onValue(ref(db,"p76Equipos/catalogo"),s=>{catalogLogos=s.val()||{};render()},()=>{});
 setInterval(render,100);
 const fullscreen=$("boardFullscreen");
-fullscreen.hidden=!document.fullscreenEnabled;
+const embedded=new URLSearchParams(location.search).get('embedded')==='1';
+fullscreen.hidden=embedded||!document.fullscreenEnabled;
 fullscreen.addEventListener("click",async()=>{
  try{
   if(document.fullscreenElement)await document.exitFullscreen();
