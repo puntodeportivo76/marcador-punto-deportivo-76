@@ -77,9 +77,6 @@ body {min-height:100dvh;display:grid;place-items:center}
 <span id="boardStatus" role="status">Conectando con el marcador…</span>
 <button id="boardFullscreen" type="button">Pantalla completa</button>
 <script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
-import {getDatabase,ref,onValue} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js";
-const db=getDatabase(initializeApp({apiKey:"AIzaSyDWTIbXWPi7vfne3A3B8QE_oNOm1I_XBIM",authDomain:"p76---desarrollo.firebaseapp.com",databaseURL:"https://p76---desarrollo-default-rtdb.firebaseio.com",projectId:"p76---desarrollo",storageBucket:"p76---desarrollo.firebasestorage.app",messagingSenderId:"913715932465",appId:"1:913715932465:web:8593f2318c24cf9efe9410"}));
 const $=id=>document.getElementById(id);
 const clamp=v=>Math.max(0,Math.floor(Number(v)||0));
 const put=(id,value)=>{const el=$(id);if(el.textContent!==String(value))el.textContent=String(value)};
@@ -136,6 +133,7 @@ function boardStatusFor(game,at){
  }
  return {label:periodLabel(game),clock:clockLabel(game)};
 }
+let renderLate;
 const previousFouls={},flashUntil={};
 function foulFlash(side,match,period,count,at){
  const before=previousFouls[side];
@@ -146,9 +144,12 @@ function foulFlash(side,match,period,count,at){
  previousFouls[side]={match,period,count};
  return flashUntil[side]>at;
 }
-function render(){
+let refreshTimer;
+function render(full=true){
+ clearTimeout(refreshTimer);
  if(!ready)return;
  const m=snapshot,at=now(),clockMs=mainClockMs(m,at),view=boardStatusFor(m,at);
+ if(full){
  const board=$('p76LargeMini');
  board.classList.toggle('p76-board-state',Boolean(view.final||view.breakActive));
  board.classList.toggle('p76-board-break',Boolean(view.breakActive));
@@ -163,8 +164,6 @@ function render(){
   const fouls=clamp(m[side+'Fouls']);
   setCounter('p76lmFouls'+suffix,fouls,'Faltas: '+fouls+(fouls>=4?' · En penalización':''));
   $('p76lmFouls'+suffix).classList.toggle('p76-foul-flash',foulFlash(side,m.p76PeriodMatchId,periodLabel(m),fouls,at));
-  const {used,available,total}=timeoutIndicators(m,side,clockMs);
-  setCounter('p76lmTimes'+suffix,used,`Tiempos fuera: ${used} usados, ${available} disponibles`,total);
   const selectedName=displayName.trim().toUpperCase();
   const match=Object.values(catalogLogos).find(t=>String(t?.name||t?.nombre||'').trim().toUpperCase()===selectedName);
   const validLogo=v=>typeof v==='string'&&/^(https:\/\/|data:image\/)/.test(v);
@@ -174,6 +173,21 @@ function render(){
   $('p76lmPoss'+suffix)?.classList.toggle('active',m.possession===side);
  }
  put('p76lmPeriod',view.label);
+ }
+ const late=m.q==4&&clockMs<=120000;
+ if(full||late!==renderLate){
+  renderLate=late;
+  for(const [side,suffix] of [['home','Home'],['away','Away']]){
+   const {used,available,total}=timeoutIndicators(m,side,clockMs);
+   setCounter('p76lmTimes'+suffix,used,`Tiempos fuera: ${used} usados, ${available} disponibles`,total);
+  }
+ }
+ for(const [side,suffix] of [['home','Home'],['away','Away']]){
+  if(flashUntil[side]&&flashUntil[side]<=at){
+   $('p76lmFouls'+suffix).classList.remove('p76-foul-flash');
+   flashUntil[side]=0;
+  }
+ }
  put('p76lmClock',view.clock);
  const seconds=remain(m.shotClockRunning,m.shotClockEndAt,m.shotClockSeconds??24);
  const shotSide=m.shotClockPendingAt?(m.shotClockPendingSide||m.shotClockExpiredSide||m.shotClockSide):m.shotClockSide;
@@ -188,28 +202,69 @@ function render(){
   e.classList.toggle('active',shotSide===side);
   e.classList.toggle('inactive',shotSide!==side);
  }
+ const deadlines=[
+  !view.final&&!view.breakActive&&m.clockRunning&&m.clockEndAt,
+  m.shotClockRunning&&m.shotClockEndAt,
+  view.breakActive&&!m.breakPaused&&m.breakEndAt,
+  m.shotClockExpiredUntil,flashUntil.home,flashUntil.away
+ ].filter(end=>Number(end)>at);
+ if(!document.hidden&&deadlines.length)refreshTimer=setTimeout(()=>render(false),Math.min(100,Math.min(...deadlines)-at));
 }
+document.addEventListener('visibilitychange',()=>render(false));
 function status(){
  const node=$("boardStatus");
  const label=readError?"Marcador no disponible":!ready?"Conectando con el marcador…":!connected?"Sin conexión · datos por actualizar":"";
  node.hidden=!label;
  put("boardStatus",label);
 }
-onValue(ref(db,".info/serverTimeOffset"),s=>{offset=Number(s.val())||0;render()});
-onValue(ref(db,".info/connected"),s=>{connected=s.val()===true;status()});
-onValue(ref(db,"marcador"),s=>{
- snapshot=s.val()||{};ready=s.exists();readError=!ready;status();render();
-},()=>{readError=true;status()});
-onValue(ref(db,"teamIntroOverlay"),s=>{
- const teams=s.val()||{};
+function applyTeams(teams){
  for(const side of ["home","away"]){
   officialNames[side]=String(teams[side+"Name"]||"").trim()||null;
   officialLogos[side]=teams[side+"Logo"]||"";
  }
+}
+status();
+if(embedded&&window.parent!==window){
+ window.addEventListener('message',event=>{
+  if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='p76-board-state')return;
+  ({snapshot,offset,connected,ready,readError,catalogLogos}=event.data);
+  applyTeams(event.data.teams);
+  status();
+  render();
+ });
+ window.parent.postMessage({type:'p76-board-ready'},location.origin);
+}else if(!embedded){
+const {initializeApp}=await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js");
+const {getDatabase,ref,onValue}=await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js");
+const db=getDatabase(initializeApp({apiKey:"AIzaSyDWTIbXWPi7vfne3A3B8QE_oNOm1I_XBIM",authDomain:"p76---desarrollo.firebaseapp.com",databaseURL:"https://p76---desarrollo-default-rtdb.firebaseio.com",projectId:"p76---desarrollo",storageBucket:"p76---desarrollo.firebasestorage.app",messagingSenderId:"913715932465",appId:"1:913715932465:web:8593f2318c24cf9efe9410"}));
+let stopCatalog;
+function syncCatalog(){
+ const result=snapshot.p76ClearedAfterFinish===true?snapshot.p76PublicResult:null;
+ const missing=ready&&['home','away'].some(side=>{
+  const sources=result?[result[side+'Logo']]:[officialLogos[side],snapshot[side+'Logo']];
+  return !sources.some(source=>typeof source==='string'&&/^(https:\/\/|data:image\/)/.test(source));
+ });
+ if(missing&&!stopCatalog){
+  stopCatalog=onValue(ref(db,"p76Equipos/catalogo"),s=>{catalogLogos=s.val()||{};render()},()=>{});
+ }else if(!missing&&stopCatalog){
+  stopCatalog();
+  stopCatalog=undefined;
+  catalogLogos={};
+ }
+}
+onValue(ref(db,".info/serverTimeOffset"),s=>{offset=Number(s.val())||0;render()});
+onValue(ref(db,".info/connected"),s=>{connected=s.val()===true;status()});
+onValue(ref(db,"marcador"),s=>{
+ snapshot=s.val()||{};ready=s.exists();readError=!ready;syncCatalog();status();render();
+},()=>{readError=true;status()});
+onValue(ref(db,"teamIntroOverlay"),s=>{
+ const teams=s.val()||{};
+ applyTeams(teams);
+ syncCatalog();
  render();
 },()=>{});
-onValue(ref(db,"p76Equipos/catalogo"),s=>{catalogLogos=s.val()||{};render()},()=>{});
-setInterval(render,100);
+
+}
 const fullscreen=$("boardFullscreen");
 fullscreen.hidden=document.documentElement.classList.contains('p76-board-embedded')||!document.fullscreenEnabled;
 fullscreen.addEventListener("click",async()=>{

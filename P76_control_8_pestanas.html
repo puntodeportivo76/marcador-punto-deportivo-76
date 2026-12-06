@@ -2972,7 +2972,27 @@ import {getApps,getApp} from 'https://www.gstatic.com/firebasejs/12.19.0/firebas
 import {getDatabase,ref,onValue,update} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 const $=id=>document.getElementById(id);
-let snapshot={},ready=false;
+let snapshot={},ready=false,readError=false,connected=false,offset=0,teams={};
+const overlayMode=document.documentElement.classList.contains('p76OverlayMode');
+let boardWindow;
+function publishBoard(){
+ if(!boardWindow)return;
+ const result=snapshot.p76ClearedAfterFinish===true?snapshot.p76PublicResult:null;
+ const names=['home','away'].map(side=>String(result?.[side+'Name']||teams[side+'Name']||snapshot[side+'Name']||(side==='home'?'LOCAL':'VISITA')).trim().toUpperCase());
+ const selectedLogos=Object.values(catalogLogos).filter(team=>names.includes(String(team?.name||team?.nombre||'').trim().toUpperCase()));
+ boardWindow.postMessage({type:'p76-board-state',snapshot,ready,readError,connected,offset,teams,catalogLogos:selectedLogos},location.origin);
+}
+window.addEventListener('message',event=>{
+ const frame=$('p76LargeMiniPartido');
+ if(!frame||event.origin!==location.origin||event.source!==frame.contentWindow||event.data?.type!=='p76-board-ready')return;
+ boardWindow=event.source;
+ publishBoard();
+});
+function refresh(){
+ refreshLegacyClock();
+ for(const side of ['home','away'])put('p76TimeCount_'+side,clamp(snapshot[side+'Timeouts']));
+ publishBoard();
+}
 // Una única fuente para los nombres evita alternar LOCAL/VISITA y nombres reales.
 let officialNames={home:null,away:null};
 let officialLogos={home:"",away:""};
@@ -3020,9 +3040,13 @@ function render(){
 function start(){
  if(!getApps().length){setTimeout(start,300);return}
  const db=getDatabase(getApp()),auth=getAuth(getApp());
- onValue(ref(db,'marcador'),snap=>{snapshot=snap.val()||{};ready=true;render()},err=>console.warn('P76 vista previa:',err));
- onValue(ref(db,'teamIntroOverlay'),snap=>{const teams=snap.val()||{};officialNames.home=String(teams.homeName||'').trim()||null;officialNames.away=String(teams.awayName||'').trim()||null;officialLogos.home=teams.homeLogo||'';officialLogos.away=teams.awayLogo||'';render()},err=>console.warn('P76 nombres de equipos:',err));
- onValue(ref(db,'p76Equipos/catalogo'),snap=>{catalogLogos=snap.val()||{};render()},err=>console.warn('P76 catálogo de escudos:',err));
+ onValue(ref(db,'marcador'),snap=>{snapshot=snap.val()||{};ready=snap.exists();readError=!ready;refresh()},err=>{readError=true;publishBoard();console.warn('P76 vista previa:',err)});
+ onValue(ref(db,'teamIntroOverlay'),snap=>{teams=snap.val()||{};officialNames.home=String(teams.homeName||'').trim()||null;officialNames.away=String(teams.awayName||'').trim()||null;officialLogos.home=teams.homeLogo||'';officialLogos.away=teams.awayLogo||'';refresh()},err=>console.warn('P76 nombres de equipos:',err));
+ onValue(ref(db,'p76Equipos/catalogo'),snap=>{catalogLogos=snap.val()||{};refresh()},err=>console.warn('P76 catálogo de escudos:',err));
+ if(!overlayMode){
+  onValue(ref(db,'.info/connected'),snap=>{connected=snap.val()===true;publishBoard()});
+  onValue(ref(db,'.info/serverTimeOffset'),snap=>{offset=Number(snap.val())||0;publishBoard()});
+ }
  for(const side of ['home','away'])for(const [action,step] of [['Plus',1],['Minus',-1]]){
   $('p76Time'+action+'_'+side)?.addEventListener('click',async()=>{
    if(!auth.currentUser){alert('Inicia sesión para registrar tiempos muertos.');return}
@@ -3031,7 +3055,19 @@ function start(){
   });
  }
 }
-start();setInterval(render,100);
+let legacyTimer;
+function refreshLegacyClock(){
+ clearTimeout(legacyTimer);
+ if(document.hidden||!$('p76LargeMini')?.getClientRects().length)return;
+ render();
+ const at=Date.now();
+ if((snapshot.clockRunning&&Number(snapshot.clockEndAt)>at)||(snapshot.shotClockRunning&&Number(snapshot.shotClockEndAt)>at)||Number(snapshot.shotClockExpiredUntil)>at){
+  legacyTimer=setTimeout(refreshLegacyClock,100);
+ }
+}
+document.addEventListener('visibilitychange',refreshLegacyClock);
+document.addEventListener('click',event=>{if(event.target.closest?.('#p76Tabs'))setTimeout(refreshLegacyClock,0)});
+start();
 </script>
 <style id="p76-v46-layout">
 #controls #v10ResetGamePartido, #controls #v10ResetGame{display:none!important}
@@ -3517,7 +3553,7 @@ function reorganizar(){
   const wrapper=document.createElement('div');wrapper.id='p76PartidoPreview';wrapper.innerHTML='<div class="v5previewtitle p76-public-preview-title"><span>MARCADOR DEL PARTIDO</span><a href="P76_tablero_publico.html" target="_blank" rel="noopener">Abrir tablero público</a></div>';
   const frame=document.createElement('iframe');
   frame.id='p76LargeMiniPartido';
-  frame.src='P76_tablero_publico.html?embedded=1';
+  frame.src='P76_tablero_publico.html?embedded=1&rev=shared-state';
   frame.title='Tablero público del partido';
   wrapper.appendChild(frame);
   group.appendChild(wrapper);
