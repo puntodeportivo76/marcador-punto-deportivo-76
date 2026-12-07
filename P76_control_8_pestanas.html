@@ -2159,7 +2159,19 @@ let user=null,side='home',category='U13',teamName='LOCAL',players=[],locked=fals
 const slug=s=>encodeURIComponent(String(s).trim().toLowerCase().replace(/[.#$\[\]/]/g,'_'));
 const rosterCategoryKey=(category,gender)=>slug(gender==='masculino'?`${category} masculino`:category);
 const selectedGender=()=>$('p76Gender').value;
-let gender='femenino', rosterLoad=0, rosterReady=0;
+let gender='femenino', rosterLoad=0, rosterReady=0, catalogOnly=false;
+const teamPicker=$('p76Team');
+onValue(ref(db,'p76Equipos/catalogo'),snapshot=>{
+ const previous=teamPicker.value;
+ const names=[...new Set(Object.entries(snapshot.val()||{}).map(([id,team])=>team.name||id))].sort((a,b)=>a.localeCompare(b,'es'));
+ const group=document.createElement('optgroup');
+ group.label='Catálogo permanente';
+ names.forEach(name=>group.append(new Option(name,'catalog:'+name)));
+ teamPicker.querySelector('optgroup')?.remove();
+ teamPicker.append(group);
+ if([...teamPicker.options].some(option=>option.value===previous))teamPicker.value=previous;
+ if(user)refresh().catch(e=>status('Error Firebase: '+e.message));
+});
 const clubKey=()=>slug(teamName),catKey=()=>rosterCategoryKey(category,gender);
 const rosterRef=()=>ref(db,`p76Jugadores/nominas/${matchId}/${side}`);
 const statsRef=()=>ref(db,`p76Jugadores/estadisticas/${matchId}/${side}`);
@@ -2193,7 +2205,19 @@ function render(){
 async function refresh(){
  if(!user)return;
  const request=++rosterLoad;
- side=$('p76Team').value;gender=selectedGender();category=$('p76Category').value.trim()||'U13';teamName=(side==='home'?game.homeName:game.awayName)||side.toUpperCase();
+ const selection=teamPicker.value;
+ catalogOnly=selection.startsWith('catalog:');
+ side=catalogOnly?'home':selection;
+ gender=selectedGender();category=$('p76Category').value.trim()||'U13';
+ teamName=catalogOnly?selection.slice(8):(side==='home'?game.homeName:game.awayName)||side.toUpperCase();
+ if(catalogOnly){
+  const catalog=await get(catalogRef());
+  if(request!==rosterLoad)return;
+  players=Object.values(catalog.val()||{}).slice(0,12).map(player=>({...player}));
+  locked=true;rosterReady=request;savedStats={};
+  status(`${teamName} · ${category} · ${players.length}/12 jugadoras · Catálogo permanente`);
+  render();return;
+ }
  const start=await get(ref(db,'p76Jugadores/partidoActual'));
  if(request!==rosterLoad)return;
  matchId=start.val()?.id||'preparacion';matchStarted=!!start.val()?.started;
@@ -2212,7 +2236,7 @@ onValue(ref(db,'marcador'),s=>{game={...game,...(s.val()||{})}});
 $('p76Team').onchange=()=>refresh().catch(e=>status(e.message));$('p76Category').onchange=$('p76Gender').onchange=()=>{refresh().catch(e=>status(e.message));v5LoadPlayers().catch(console.warn)};
 $('p76AddPlayer').onclick=()=>{if(!locked&&players.length<12){players.push({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),number:'',name:''});v6Selected=players.length-1;render()}};
 $('p76SaveRoster').onclick=async()=>{
- if(!user||locked||!rosterReady||rosterReady!==rosterLoad)return;
+ if(!user||locked||catalogOnly||!rosterReady||rosterReady!==rosterLoad)return;
  const request=rosterLoad;
  const list=players.map(p=>({...p,name:p.name.trim(),number:p.number.trim()}));
  if(list.some(p=>!p.name||!p.number)||new Set(list.map(p=>p.number)).size!==list.length){alert('Completa nombres y números únicos.');return}
