@@ -4963,7 +4963,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  let saving=false;
  const quick=document.createElement('div');
  quick.id='p76QuickPlays';
- quick.innerHTML='<header><strong id="p76RegisterScore">Marcador</strong><span id="p76RegisterClock"></span><small id="p76RegisterFouls"></small></header><label>Equipo <select></select></label><label><input type="checkbox" id="p76AdvancedRegister"> Más acciones</label><label><input type="checkbox" id="p76PublicPlayToggle"> Mostrar última jugada al público</label><label><input type="checkbox" id="p76LegacyRegister"> Controles tradicionales</label><section><div><strong id="p76SelectedPlayer">Selecciona un dorsal</strong><div aria-label="Dorsales"></div></div><div aria-label="Acciones rápidas"></div></section><footer><span id="p76RegisterLast">Sin jugadas registradas</span><button type="button" id="p76RegisterUndo" class="p76-extra-btn">Deshacer</button><p role="status"></p></footer>';
+ quick.innerHTML='<header><strong id="p76RegisterScore">Marcador</strong><span id="p76RegisterClock"></span><small id="p76RegisterFouls"></small></header><label>Equipo <select></select></label><label><input type="checkbox" id="p76AdvancedRegister" aria-describedby="p76AdvancedHelp"> Más acciones</label><label><input type="checkbox" id="p76PublicPlayToggle"> Mostrar última jugada al público</label><label><input type="checkbox" id="p76LegacyRegister" aria-describedby="p76LegacyHelp"> Controles tradicionales</label><section><div class="p76-roster-register"><h2>Seleccionar dorsal</h2><strong id="p76SelectedPlayer">Ningún dorsal seleccionado</strong><div aria-label="Dorsales"></div></div><div aria-label="Acciones rápidas"></div></section><footer><span id="p76RegisterLast">Sin jugadas registradas</span><button type="button" id="p76RegisterUndo" class="p76-extra-btn">Deshacer</button><p role="status"></p></footer><details class="p76-register-help"><summary>¿Para qué sirven estas opciones?</summary><p id="p76AdvancedHelp"><strong>Más acciones:</strong> muestra faltas especiales, robos, pérdidas, bloqueos, tiros fallados, faltas recibidas y cambios.</p><p id="p76LegacyHelp"><strong>Controles tradicionales:</strong> muestra el panel anterior para anotar sin dorsal, descontar puntos o faltas y usar los controles de tiempo fuera.</p></details>';
  registerPanel.prepend(quick);
  registerPanel.classList.add('p76-register-panel');
  const [quickTeam,advanced,publicToggle]=quick.querySelectorAll('select,input');
@@ -5025,12 +5025,13 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
     const button=document.createElement('button');
     button.type='button';button.className='p76-extra-btn';button.dataset.player=player.id;
     button.textContent=player.number||player.name;button.title=player.name;
+    button.setAttribute('aria-label',player.number?'Dorsal '+player.number+' · '+player.name:player.name);
     button.setAttribute('aria-pressed',String(player.id===quickPlayer));
     return button;
    }));
   }
   const selected=Object.values(roster[side]?.players||{}).find(player=>player.id===quickPlayer);
-  quick.querySelector('#p76SelectedPlayer').textContent=selected?['#'+selected.number,selected.name].join(' · '):'Selecciona un dorsal';
+  quick.querySelector('#p76SelectedPlayer').textContent=selected?['#'+selected.number,selected.name].join(' · '):'Ningún dorsal seleccionado';
   for(const button of actions.children)button.disabled=!quickPlayer||saving||live.breakActive||live.p76PeriodClosed;
   add.disabled=saving||live.clockRunning||live.breakActive||live.p76PeriodClosed;
  }
@@ -5047,7 +5048,16 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   const kinds=advanced.checked?[...basic,'technical','unsportsmanlike','disqualifying','stl','blk','tov','fr','ftMiss','twoMiss','threeMiss']:basic;
   actions.replaceChildren(...kinds.map(kind=>{
    const button=document.createElement('button');
-   button.type='button';button.className='p76-extra-btn';button.dataset.kind=kind;button.textContent=actionLabels[kind];
+   button.type='button';button.className='p76-extra-btn';button.dataset.kind=kind;
+   const captions={'1':'Tiro libre','2':'Doble','3':'Triple',personal:'Falta personal',orb:'Rebote ofensivo',drb:'Rebote defensivo',ast:'Asistencia'};
+   const abbreviations={personal:'FP',orb:'RO',drb:'RD',ast:'AS'};
+   if(captions[kind]){
+    const code=document.createElement('strong'),caption=document.createElement('small');
+    code.textContent=abbreviations[kind]||actionLabels[kind];
+    caption.textContent=captions[kind];
+    button.append(code,caption);
+    button.setAttribute('aria-label',actionLabels[kind]);
+   }else button.textContent=actionLabels[kind];
    return button;
   }));
   refreshQuick(activeRegistration());
@@ -5228,7 +5238,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
 #p76QuickPlays button[aria-pressed="true"]{background:#ff6500;color:#071321}
 </style>
 <style>
-#controls .p76-register-panel:not(.p76-show-legacy)>#p76QuickPlays:not([hidden])~.p76-group{display:none!important}
+#controls .p76-register-panel:not(.p76-show-legacy)>#p76QuickPlays:not([hidden])~.p76-grid-two{display:none!important}
 #p76QuickPlays{color:#fff;background:#122434;padding:8px;border-radius:6px}
 #p76QuickPlays header,#p76QuickPlays footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px}
 #p76QuickPlays header{border-bottom:1px solid #ff6500}
@@ -5237,5 +5247,28 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
 #p76QuickPlays button{min-height:44px}
 #p76QuickPlays label{display:inline-flex;gap:4px;margin:4px}
 #p76ChronicleAdd[hidden]{display:none!important}
+@media(orientation:portrait){#p76QuickPlays section{grid-template-columns:1fr}}
+</style>
+<style id="p76-register-jerseys">
+#p76QuickPlays section{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start}
+#p76QuickPlays .p76-roster-register{padding:6px;border:1px solid #69baff;border-radius:9px;background:#08192b}
+#p76QuickPlays h2{margin:0 0 3px;font-size:clamp(14px,2vw,19px)}
+#p76SelectedPlayer{display:block;color:#ffdc74;font-size:13px;overflow-wrap:anywhere}
+#p76QuickPlays [aria-label="Dorsales"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:5px}
+#p76QuickPlays [data-player]{min-width:0;min-height:42px;padding:2px;border:1px solid transparent;border-radius:8px;background:none;color:#081320;position:relative;isolation:isolate;font-size:clamp(14px,3vw,28px);font-weight:900}
+#p76QuickPlays [data-player]::before{content:"";position:absolute;inset:1px;z-index:-1;background:#fff;clip-path:polygon(27% 6%,38% 0,43% 9%,57% 9%,62% 0,73% 6%,100% 25%,88% 49%,76% 43%,76% 98%,24% 98%,24% 43%,12% 49%,0 25%)}
+#p76QuickPlays [data-player][aria-pressed="true"]{border-color:#ffd54d;background:#4b2609;box-shadow:0 0 0 2px #ffa425}
+#p76QuickPlays [data-player][aria-pressed="true"]::before{background:#ffae3c}
+#p76QuickPlays [aria-label="Acciones rápidas"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#p76QuickPlays [data-kind]{min-width:0;min-height:44px;padding:3px;border:1px solid #8fb7d3;border-radius:9px;background:#174586;color:#fff}
+#p76QuickPlays [data-kind] strong,#p76QuickPlays [data-kind] small{display:block;line-height:1.05}
+#p76QuickPlays [data-kind] strong{font-size:clamp(16px,3vw,29px)}
+#p76QuickPlays [data-kind] small{font-size:clamp(9px,1.6vw,13px)}
+#p76QuickPlays [data-kind="1"],#p76QuickPlays [data-kind="2"],#p76QuickPlays [data-kind="3"]{background:#136131}
+#p76QuickPlays [data-kind="personal"]{background:#97282d}
+#p76QuickPlays [data-kind="ast"]{background:#955016}
+#p76QuickPlays button:disabled{opacity:.55}
+.p76-register-help{font-size:12px;color:#d9eafb}
+.p76-register-help p{margin:5px 0}
 @media(orientation:portrait){#p76QuickPlays section{grid-template-columns:1fr}}
 </style>
