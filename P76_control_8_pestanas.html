@@ -4823,7 +4823,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </style>
 
 <style>
-#controls #p76Tabs button[data-tab="10"]{order:5!important}
 #controls #p76ChroniclePanel{color:#fff}
 #p76ChroniclePanel label{display:inline-grid;gap:4px;margin:4px}
 #p76ChroniclePanel select{max-width:100%;color:#fff;background:#14283c}
@@ -4926,3 +4925,24 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  for(const picker of [teamPicker,kindPicker,periodPicker])picker.addEventListener('change',render);
 }
 </script>
+
+<style id="p76-tabs-single-row">
+#controls #p76Tabs {
+ display:flex!important;
+ flex-flow:row nowrap!important;
+ justify-content:flex-start!important;
+ width:100%!important;
+ max-width:100%!important;
+ min-width:0!important;
+ overflow-x:auto!important;
+ overflow-y:hidden!important;
+}
+#controls #p76Tabs > button[data-tab] {
+ flex:1 0 auto!important;
+ white-space:nowrap!important;
+ overflow-wrap:normal!important;
+}
+#controls #p76Tabs button[data-tab="8"]{order:5!important}
+#controls #p76Tabs button[data-tab="10"]{order:6!important}
+#controls #p76Tabs button[data-tab="7"]{order:7!important}
+</style>
