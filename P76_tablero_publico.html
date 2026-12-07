@@ -58,6 +58,7 @@ body {min-height:100dvh;display:grid;place-items:center}
 #boardFullscreen {position:fixed;z-index:1;top:8px;right:8px;background:#183d63;color:white;border:1px solid #73abdb;padding:6px 9px;border-radius:4px;cursor:pointer;font-weight:700;font-size:clamp(10px,2vw,16px)}
 :fullscreen #boardFullscreen:not(:focus-visible) {opacity:0}
 :fullscreen #boardFullscreen:hover {opacity:1}
+.p76-timeout-warning .p76lm-period,.p76-timeout-warning .p76lm-clock{color:#ffba47}
 </style>
 </head>
 <body>
@@ -129,7 +130,14 @@ function boardStatusFor(game,at){
    ?Number(game.breakPausedMs??clamp(game.breakPausedSeconds)*1000)
    :Number(game.breakEndAt)-at;
   const title=Number(game.breakAfterPeriod)===2?'MEDIO TIEMPO':'DESCANSO';
-  return {breakActive:true,label:title+(game.breakPaused?' · PAUSA':''),clock:fmt(Math.ceil(Math.max(0,milliseconds||0)/1000))};
+  const after=game.breakAfterPeriod;
+  const next=after==='EX'||Number(after)===4?'OT'+(after==='EX'?(Number(game.overtimeNumber)||1)+1:1):(Number(after)+1)+'T';
+  return {breakActive:true,label:title+' · SIGUE '+next+(game.breakPaused?' · EN PAUSA':''),clock:fmt(Math.ceil(Math.max(0,milliseconds||0)/1000))};
+ }
+ const remaining=Math.ceil((Number(game.timeoutEndAt)-at)/1000);
+ if(remaining>0&&['home','away'].includes(game.timeoutTeam)){
+  const side=game.timeoutTeam,team=officialNames[side]||game[side+'Name']||(side==='home'?'Local':'Visita');
+  return {breakActive:true,warning:remaining<=10,label:'TIEMPO FUERA · '+team.toUpperCase()+(remaining<=10?' · AVISO':''),clock:fmt(remaining)};
  }
  return {label:periodLabel(game),clock:clockLabel(game)};
 }
@@ -149,11 +157,13 @@ function render(full=true){
  clearTimeout(refreshTimer);
  if(!ready)return;
  const m=snapshot,at=now(),clockMs=mainClockMs(m,at),view=boardStatusFor(m,at);
- if(full){
  const board=$('p76LargeMini');
  board.classList.toggle('p76-board-state',Boolean(view.final||view.breakActive));
  board.classList.toggle('p76-board-break',Boolean(view.breakActive));
  board.classList.toggle('p76-board-final',Boolean(view.final));
+ board.classList.toggle('p76-timeout-warning',Boolean(view.warning));
+ put('p76lmPeriod',view.label);
+ if(full){
  for(const [side,suffix] of [['home','Home'],['away','Away']]){
   const cap=side==='home'?'LOCAL':'VISITA';
   const displayName=view.final?.[side+'Name']||officialNames[side]||m[side+'Name']||cap;
@@ -172,7 +182,6 @@ function render(full=true){
   if(img){if(typeof source==='string'&&(/^(https:\/\/|data:image\/)/).test(source)){if(img.getAttribute('src')!==source)img.src=source;img.style.display='block'}else{img.removeAttribute('src');img.style.display='none'}}
   $('p76lmPoss'+suffix)?.classList.toggle('active',m.possession===side);
  }
- put('p76lmPeriod',view.label);
  }
  const late=m.q==4&&clockMs<=120000;
  if(full||late!==renderLate){
@@ -205,7 +214,7 @@ function render(full=true){
  const deadlines=[
   !view.final&&!view.breakActive&&m.clockRunning&&m.clockEndAt,
   m.shotClockRunning&&m.shotClockEndAt,
-  view.breakActive&&!m.breakPaused&&m.breakEndAt,
+  view.breakActive&&!m.breakPaused&&m.breakEndAt,m.timeoutEndAt,
   m.shotClockExpiredUntil,flashUntil.home,flashUntil.away
  ].filter(end=>Number(end)>at);
  if(!document.hidden&&deadlines.length)refreshTimer=setTimeout(()=>render(false),Math.min(100,Math.min(...deadlines)-at));
