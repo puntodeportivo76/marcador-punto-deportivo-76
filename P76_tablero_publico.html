@@ -59,6 +59,8 @@ body {min-height:100dvh;display:grid;place-items:center}
 :fullscreen #boardFullscreen:not(:focus-visible) {opacity:0}
 :fullscreen #boardFullscreen:hover {opacity:1}
 .p76-timeout-warning .p76lm-period,.p76-timeout-warning .p76lm-clock{color:#ffba47}
+.p76-last-play{position:absolute;bottom:23%;left:30%;width:40%;text-align:center;color:#fff;font-size:1.7cqw;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p76-last-play[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -71,7 +73,7 @@ body {min-height:100dvh;display:grid;place-items:center}
 <div class="p76lm-team p76lm-away"><b id="p76lmAway">VISITA</b><strong id="p76lmScoreAway">0</strong></div>
 <div class="p76-team-stats p76lm-left"><span class="p76-stat-group" role="img" aria-label="Faltas: 0" id="p76lmFoulsHome"><span class="p76-stat-label" aria-hidden="true">Faltas</span><span class="p76-counter p76-counter-fouls" aria-hidden="true"></span><span class="p76-counter p76-counter-fouls" aria-hidden="true"></span><span class="p76-counter p76-counter-fouls" aria-hidden="true"></span><span class="p76-counter p76-counter-fouls" aria-hidden="true"></span><span class="p76-counter p76-counter-fouls" aria-hidden="true"></span></span><span class="p76-stat-group" role="img" aria-label="Tiempos: 0" id="p76lmTimesHome"><span class="p76-stat-label" aria-hidden="true">Tiempos</span><span class="p76-counter p76-counter-times" aria-hidden="true"></span><span class="p76-counter p76-counter-times" aria-hidden="true"></span><span class="p76-counter p76-counter-times" aria-hidden="true" hidden></span></span></div>
 <div class="p76-team-stats p76lm-right"><span class="p76-stat-group" role="img" aria-label="Faltas: 0" id="p76lmFoulsAway"><span class="p76-stat-label" aria-hidden="true">Faltas</span><span class="p76-counter p76-counter-fouls" aria-hidden="true"></span><span class="p76-counter p76-counter-fouls" aria-hidden="true"></span><span class="p76-counter p76-counter-fouls" aria-hidden="true"></span><span class="p76-counter p76-counter-fouls" aria-hidden="true"></span><span class="p76-counter p76-counter-fouls" aria-hidden="true"></span></span><span class="p76-stat-group" role="img" aria-label="Tiempos: 0" id="p76lmTimesAway"><span class="p76-stat-label" aria-hidden="true">Tiempos</span><span class="p76-counter p76-counter-times" aria-hidden="true"></span><span class="p76-counter p76-counter-times" aria-hidden="true"></span><span class="p76-counter p76-counter-times" aria-hidden="true" hidden></span></span></div>
-<div class="p76lm-separator"></div><div class="p76lm-clock" id="p76lmClock">—</div>
+<div class="p76lm-separator"></div><div id="p76PublicLastPlay" class="p76-last-play" hidden></div><div class="p76lm-clock" id="p76lmClock">—</div>
 <div class="p76lm-shot p76lm-shot-home" id="p76lmShotHome">24</div><div class="p76lm-shot p76lm-shot-away" id="p76lmShotAway">24</div>
 <div class="p76lm-arrow p76lm-arrow-home" id="p76lmPossHome">◀</div><div class="p76lm-arrow p76lm-arrow-away" id="p76lmPossAway">▶</div>
 </div>
@@ -163,6 +165,10 @@ function render(full=true){
  board.classList.toggle('p76-board-final',Boolean(view.final));
  board.classList.toggle('p76-timeout-warning',Boolean(view.warning));
  put('p76lmPeriod',view.label);
+ const play=m.p76LastPlay;
+ const showPlay=!embedded&&!view.final&&!view.breakActive&&m.p76ShowLastPlay===true&&play?.match&&play.match===m.p76PeriodMatchId&&!play.voided;
+ $('p76PublicLastPlay').hidden=!showPlay;
+ put('p76PublicLastPlay',showPlay?[officialNames[play.side]||m[play.side+'Name']||(play.side==='home'?'Local':'Visita'),play.dorsal?'#'+play.dorsal:'',play.label].filter(Boolean).join(' · '):'');
  if(full){
  for(const [side,suffix] of [['home','Home'],['away','Away']]){
   const cap=side==='home'?'LOCAL':'VISITA';
