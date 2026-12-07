@@ -2302,7 +2302,7 @@ if(p76TestHost){
  testButton.className='p76-extra-btn';
  testButton.textContent='Preparar prueba 6 / 5';
  testButton.onclick=()=>p76PrepareMatch(true);
- $('p76StartMatch').after(testButton);
+ $('p76SessionInfo').after(testButton);
  window.p76ObserveCurrentMatch(snapshot=>{testButton.hidden=snapshot.val()?.started===true},()=>{testButton.hidden=true});
 }
 function normalFinishBlock(score){
