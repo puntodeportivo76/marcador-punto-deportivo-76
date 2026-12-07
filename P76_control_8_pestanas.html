@@ -1167,7 +1167,7 @@ window.p76SavePlay=function(root,id,key,input,at){
  if(playerId&&!player||kind==='sub'&&(!player||!outgoing||outId===playerId||game.clockRunning)||!player&&!['orb','drb'].includes(kind))return;
  const stats=players.estadisticas??={};
  const team=(stats[id]??={})[side]??={};
- if(kind==='sub'&&Number(team[playerId]?.fouls)>=5)return;
+ if(player&&Number(team[playerId]?.fouls)>=5&&kind!=='fr')return;
  const events=(team.__team??={}).playEvents??={};
  if(events[key])return;
  events[key]={kind,period:window.p76Timing.periodKey(game),clockMs:window.p76MainClock.remaining(game,at),recordedAt:at,...(operator?{operator}:{}),...(note?{note}:{})};
@@ -2758,11 +2758,12 @@ async function resolveShotDialog(){
     (current.p76PeriodMatchId&&current.p76PeriodMatchId!==matchId))return;
    const patch=resolveExpiredShot(current,choice);
    if(!patch)return;
-   if(!rebound)return {...current,...patch};
+   const label='24/14 resuelto · '+patch.shotClockSeconds+' s';
+   if(!rebound)return window.p76ChronicleEvent(current,patch,'shot_resolved_'+pendingAt,label,at,patch.shotClockSide);
    if(data.p76Jugadores?.partidoActual?.id!==matchId||!data.p76Jugadores.partidoActual.started)return;
    const saved=window.p76SavePlay(data,matchId,'rebote_'+pendingAt,{kind:rebound,side:patch.ballControlTeam,operator},at);
    if(!saved)return;
-   return {...saved,marcador:{...saved.marcador,...patch}};
+   return {...saved,marcador:window.p76ChronicleEvent(saved.marcador,patch,'shot_resolved_'+pendingAt,label,at,patch.shotClockSide)};
   },{applyLocally:false});
   if(!result.committed)showMatchNotice('La jugada cambió. Revisa el marcador.',true);
  }catch(error){console.error(error);showMatchNotice('No se pudo resolver la jugada.',true);}
@@ -2784,8 +2785,10 @@ possessionButton.onclick=async()=>{
   const result=await runTransaction(p76ShotGameRef,current=>{
    if(!current||periodMatchId!==matchId||window.p76Timing.periodKey(current)!==period||
     (current.p76PeriodMatchId&&current.p76PeriodMatchId!==matchId))return;
-   const patch=possessionPatch(current,action,Date.now());
-   return patch?{...current,...patch}:undefined;
+   const at=window.p76MainClock.now();
+   const patch=possessionPatch(current,action,at);
+   const label=$('p76PossessionChoice').selectedOptions[0]?.textContent||'Posesión actualizada';
+   return window.p76ChronicleEvent(current,patch,'possession_'+at,label,at,currentBallSide(patch||{})==='none'?undefined:currentBallSide(patch));
   },{applyLocally:false});
   if(!result.committed)showMatchNotice('Acción no disponible para la posesión actual.',true);
  }catch(error){console.error(error);showMatchNotice('No se pudo actualizar la posesión.',true);}
@@ -5091,6 +5094,9 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  const undo=document.createElement('button');
  undo.type='button';undo.id='p76RegisterUndo';undo.className='p76-extra-btn';undo.textContent='Deshacer';
  const clock=quick.querySelector('#p76RegisterClock');
+ const foulAlerts=document.createElement('p');
+ foulAlerts.id='p76RegisterFoulAlerts';foulAlerts.setAttribute('role','status');
+ quickStatus.before(foulAlerts);
  const andOne=document.createElement('button');
  andOne.type='button';andOne.id='p76RegisterAndOne';andOne.className='p76-extra-btn';
  andOne.innerHTML='<strong>+ FP</strong><small>Canasta + falta</small>';
@@ -5127,7 +5133,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   playRequest=andOneRequest({id:crypto.randomUUID(),side,shooter:shooter.id},'create');
   playForm.querySelector('p').textContent=(current[side+'Team']||'')+' · #'+shooter.number+' · '+shooter.name;
   playForm.elements.points.value='2';
-  playForm.elements.defender.replaceChildren(new Option('Seleccionar defensora',''),...Object.values(roster[rival]?.players||{}).map(person=>new Option('#'+person.number+' · '+person.name,person.id)));
+  playForm.elements.defender.replaceChildren(new Option('Seleccionar defensora',''),...Object.values(roster[rival]?.players||{}).filter(person=>!(Number(stats[rival]?.[person.id]?.fouls)>=5)).map(person=>new Option('#'+person.number+' · '+person.name,person.id)));
   playDialog.showModal();
  };
  playForm.onsubmit=async event=>{
@@ -5229,9 +5235,22 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   numbers.style.setProperty('--p76-jersey-ink',dorsalInk(color));
   const selected=Object.values(roster[side]?.players||{}).find(player=>player.id===quickPlayer);
   quick.querySelector('#p76SelectedPlayer').textContent=selected?['#'+selected.number,selected.name].join(' · '):'Selecciona un dorsal';
+  const notices=[];
+  for(const teamSide of ['home','away']){
+   const name=current[teamSide+'Team']||(teamSide==='home'?'Local':'Visita');
+   const teamFouls=Number(live[teamSide+'Fouls'])||0;
+   if(teamFouls>=5)notices.push(name+' · '+teamFouls+' faltas de equipo · En penalización');
+   for(const player of Object.values(roster[teamSide]?.players||{})){
+    const count=Number(stats[teamSide]?.[player.id]?.fouls)||0;
+    if(count>=4)notices.push(name+' #'+player.number+' · '+count+' faltas · '+(count>=5?'Excluida: debe salir':'Una más y queda excluida'));
+   }
+  }
+  const foulMessage=notices.join(' / ');
+  if(foulAlerts.textContent!==foulMessage)foulAlerts.textContent=foulMessage;
+  const excluded=Number(stats[side]?.[quickPlayer]?.fouls)>=5;
   const pending=live.p76AndOnePending;
-  for(const button of actions.querySelectorAll('[data-kind]'))button.disabled=!quickPlayer||saving||live.breakActive||live.p76PeriodClosed||!!pending;
-  andOne.disabled=!quickPlayer||saving||!!pending||live.breakActive||live.p76PeriodClosed||!!live.shotClockPendingAt;
+  for(const button of actions.querySelectorAll('[data-kind]'))button.disabled=excluded||!quickPlayer||saving||live.breakActive||live.p76PeriodClosed||!!pending;
+  andOne.disabled=excluded||!quickPlayer||saving||!!pending||live.breakActive||live.p76PeriodClosed||!!live.shotClockPendingAt;
   free.hidden=!pending;
   if(pending)free.querySelector('strong').textContent=(current[pending.side+'Team']||'')+' · #'+pending.dorsal+' · 1 tiro libre pendiente';
   for(const button of free.querySelectorAll('button'))button.disabled=saving;
@@ -5599,7 +5618,8 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
 #p76QuickPlays .p76-register-icon{width:14px;margin:0 auto}
 #p76QuickPlays #p76RegisterUndo{font-size:10px}
 #p76QuickPlays .p76-register-status{margin:3px 0 0;font-size:11px}
-#p76QuickPlays .p76-register-status:empty{display:none}
+#p76QuickPlays .p76-register-status:empty,#p76RegisterFoulAlerts:empty{display:none}
+#p76RegisterFoulAlerts{margin:3px 0 0;padding:3px 5px;background:#ffe898;color:#251600;border-radius:4px;font-size:11px;font-weight:800}
 @media (orientation:portrait){
  #p76QuickPlays [aria-label="Dorsales"]{grid-template-columns:repeat(6,minmax(0,1fr))}
 }
