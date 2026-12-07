@@ -5072,7 +5072,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   if(!current?.started||matchPicker.value!==current.id||live.p76PeriodMatchId!==current.id||live.breakActive||live.p76PeriodClosed||live.p76AndOnePending)return;
   entry={id:current.id,period:window.p76Timing.periodKey(live),key:crypto.randomUUID()};
   fields.side.replaceChildren(...['home','away'].map(side=>new Option(current[side+'Team']||side,side)));
-  fields.side.value=quickTeam.value;
+  fields.side.value=quickSide;
   fields.kind.value='sub';fields.note.value='';updatePlayers();
   if(quickPlayer)fields.outId.value=quickPlayer;
   form.querySelector('[role=status]').textContent='';
@@ -5081,20 +5081,24 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  let saving=false;
  const quick=document.createElement('div');
  quick.id='p76QuickPlays';
- quick.innerHTML='<header class="p76-register-scoreboard"><div class="p76-register-team"><span id="p76RegisterHomeName">Local</span><strong id="p76RegisterHomeScore">0</strong><small id="p76RegisterHomeFouls">Faltas · 0</small></div><div class="p76-register-game-time"><b id="p76RegisterPeriod">1T</b><span id="p76RegisterClock">10:00</span></div><div class="p76-register-team"><span id="p76RegisterAwayName">Visita</span><strong id="p76RegisterAwayScore">0</strong><small id="p76RegisterAwayFouls">Faltas · 0</small></div></header><div class="p76-register-toolbar"><label>Equipo <select></select></label></div><section><div class="p76-roster-register"><h2>Seleccionar dorsal</h2><strong id="p76SelectedPlayer">Ningún dorsal seleccionado</strong><div aria-label="Dorsales"></div></div><div aria-label="Acciones rápidas"></div></section><footer><span id="p76RegisterLast">Sin jugadas registradas</span><button type="button" id="p76RegisterUndo" class="p76-extra-btn">Deshacer</button><p role="status"></p></footer>';
+ quick.innerHTML='<header class="p76-register-scoreboard"><button type="button" class="p76-register-team" data-register-side="home" aria-pressed="true"><span class="p76-register-name" id="p76RegisterHomeName">Local</span><span class="p76-register-fouls" id="p76RegisterHomeFouls" role="img" aria-label="0 faltas de equipo"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></span><strong class="p76-register-score" id="p76RegisterHomeScore">0</strong></button><div class="p76-register-game-time"><b id="p76RegisterPeriod">1T</b><span id="p76RegisterClock">10:00</span></div><button type="button" class="p76-register-team" data-register-side="away" aria-pressed="false"><strong class="p76-register-score" id="p76RegisterAwayScore">0</strong><span class="p76-register-fouls" id="p76RegisterAwayFouls" role="img" aria-label="0 faltas de equipo"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></span><span class="p76-register-name" id="p76RegisterAwayName">Visita</span></button></header><section><div class="p76-roster-register"><strong id="p76SelectedPlayer">Selecciona un dorsal</strong><div aria-label="Dorsales"></div></div><div aria-label="Acciones rápidas"></div></section><p class="p76-register-status" role="status"></p>';
  registerPanel.prepend(quick);
  registerPanel.classList.add('p76-register-panel');
- const quickTeam=quick.querySelector('select');
+ const teamButtons=quick.querySelectorAll('[data-register-side]');
+ let quickSide='home',quickMatchId;
  const numbers=quick.querySelector('[aria-label="Dorsales"]'),actions=quick.querySelector('[aria-label="Acciones rápidas"]');
- const quickStatus=quick.querySelector('p'),undo=quick.querySelector('#p76RegisterUndo');
+ const quickStatus=quick.querySelector('.p76-register-status');
+ const undo=document.createElement('button');
+ undo.type='button';undo.id='p76RegisterUndo';undo.className='p76-extra-btn';undo.textContent='Deshacer';
  const clock=quick.querySelector('#p76RegisterClock');
  const andOne=document.createElement('button');
- andOne.type='button';andOne.className='p76-extra-btn';andOne.textContent='Canasta + falta';
- quick.querySelector('.p76-register-toolbar').append(andOne);
+ andOne.type='button';andOne.id='p76RegisterAndOne';andOne.className='p76-extra-btn';
+ andOne.innerHTML='<strong>+ FP</strong><small>Canasta + falta</small>';
+ andOne.setAttribute('aria-label','Canasta + falta');
  const free=document.createElement('div');
  free.className='p76-and-one-free';free.hidden=true;
  free.innerHTML='<strong></strong> <button type="button" class="p76-extra-btn" data-result="made">Convertido +1</button> <button type="button" class="p76-extra-btn" data-result="missed">Fallado</button>';
- quick.querySelector('footer').before(free);
+ quickStatus.before(free);
  const playDialog=document.createElement('dialog');
  playDialog.className='p76-and-one-dialog';
  playDialog.innerHTML='<form><h2>Canasta + falta</h2><p></p><label>Canasta <select name="points"><option value="2">Doble +2</option><option value="3">Triple +3</option></select></label><label>Defensora rival <select name="defender" required></select></label><div><button type="button">Cancelar</button> <button type="submit">Registrar canasta y falta</button></div></form>';
@@ -5117,7 +5121,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  }
  andOne.onclick=()=>{
   if(andOne.disabled)return;
-  const side=quickTeam.value,rival=side==='home'?'away':'home';
+  const side=quickSide,rival=side==='home'?'away':'home';
   const shooter=Object.values(roster[side]?.players||{}).find(person=>person.id===quickPlayer);
   if(!shooter)return;
   playRequest=andOneRequest({id:crypto.randomUUID(),side,shooter:shooter.id},'create');
@@ -5185,20 +5189,25 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  function refreshQuick(active){
   quick.hidden=!active;
   if(!active){clearTimeout(clockTimer);return}
-  const side=quickTeam.value||'home';
-  if(!quickTeam.options.length||quickTeam.dataset.match!==current.id){
-   quickTeam.replaceChildren(...['home','away'].map(key=>new Option(current[key+'Team']||key,key)));
-   quickTeam.value=side;quickTeam.dataset.match=current.id;
+  if(quickMatchId!==current.id){
+   quickMatchId=current.id;
+   quickSide='home';quickPlayer='';quickRoster=null;
+   quickStatus.textContent='';
   }
-  for(const [side,suffix,fallback] of [['home','Home','Local'],['away','Away','Visita']]){
-   quick.querySelector('#p76Register'+suffix+'Name').textContent=current[side+'Team']||fallback;
-   quick.querySelector('#p76Register'+suffix+'Score').textContent=live[side+'Score']||0;
-   quick.querySelector('#p76Register'+suffix+'Fouls').textContent='Faltas · '+(live[side+'Fouls']||0);
+  const side=quickSide;
+  for(const button of teamButtons){
+   const teamSide=button.dataset.registerSide,isHome=teamSide==='home';
+   const prefix='#p76Register'+(isHome?'Home':'Away');
+   const name=current[teamSide+'Team']||(isHome?'Local':'Visita');
+   const fouls=Number(live[teamSide+'Fouls'])||0;
+   button.querySelector(prefix+'Name').textContent=name;
+   button.querySelector(prefix+'Score').textContent=live[teamSide+'Score']||0;
+   const indicators=button.querySelector(prefix+'Fouls');
+   indicators.setAttribute('aria-label',fouls+' faltas de equipo');
+   for(const [index,dot] of Array.from(indicators.children).entries())dot.classList.toggle('on',index<fouls);
+   button.setAttribute('aria-pressed',String(teamSide===side));
   }
   const last=live.p76LastPlay;
-  const seconds=Math.ceil(Math.max(0,last?.ms||0)/1000);
-  const time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
-  quick.querySelector('#p76RegisterLast').textContent=last?[current[last.side+'Team'],last.dorsal?'#'+last.dorsal:'',last.label,last.period,time,last.voided?'Anulada':''].filter(Boolean).join(' · '):'Sin jugadas registradas';
   undo.disabled=saving||!last||last.voided;
   renderRegisterClock();
   if(roster!==quickRoster){
@@ -5218,7 +5227,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   numbers.style.setProperty('--p76-jersey',color);
   numbers.style.setProperty('--p76-jersey-ink',dorsalInk(color));
   const selected=Object.values(roster[side]?.players||{}).find(player=>player.id===quickPlayer);
-  quick.querySelector('#p76SelectedPlayer').textContent=selected?['#'+selected.number,selected.name].join(' · '):'Ningún dorsal seleccionado';
+  quick.querySelector('#p76SelectedPlayer').textContent=selected?['#'+selected.number,selected.name].join(' · '):'Selecciona un dorsal';
   const pending=live.p76AndOnePending;
   for(const button of actions.querySelectorAll('[data-kind]'))button.disabled=!quickPlayer||saving||live.breakActive||live.p76PeriodClosed||!!pending;
   andOne.disabled=!quickPlayer||saving||!!pending||live.breakActive||live.p76PeriodClosed||!!live.shotClockPendingAt;
@@ -5227,7 +5236,13 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   for(const button of free.querySelectorAll('button'))button.disabled=saving;
   if(last?.kind==='andOne'&&live.p76PeriodClosed)undo.disabled=true;
  }
- quickTeam.onchange=()=>{quickPlayer='';quickRoster=null;refreshQuick(true)};
+ for(const button of teamButtons)button.onclick=()=>{
+  const side=button.dataset.registerSide;
+  if(side===quickSide)return;
+  quickSide=side;quickPlayer='';quickRoster=null;
+  quickStatus.textContent='';
+  refreshQuick(activeRegistration());
+ };
  numbers.onclick=event=>{
   const button=event.target.closest('button[data-player]');
   if(!button)return;
@@ -5253,9 +5268,10 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  };
  undo.prepend(icon('undo'));
  function quickActions(){
-  const kinds=['1','2','3','personal','orb','drb','ast','undo'];
+  const kinds=['1','2','3','personal','andOne','ast','orb','drb','undo'];
   actions.replaceChildren(...kinds.map(kind=>{
    if(kind==='undo')return undo;
+   if(kind==='andOne')return andOne;
    const button=document.createElement('button');
    button.type='button';button.className='p76-extra-btn';button.dataset.kind=kind;
    const captions={'1':'Tiro libre','2':'Doble','3':'Triple',personal:'Falta personal',orb:'Rebote ofensivo',drb:'Rebote defensivo',ast:'Asistencia'};
@@ -5277,7 +5293,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   const operator=getAuth(getApp()).currentUser?.uid;
   if(!button||saving||!quickPlayer||!operator||!activeRegistration())return;
   const id=current.id,period=window.p76Timing.periodKey(live),key=crypto.randomUUID(),at=window.p76MainClock.now();
-  const input={kind:button.dataset.kind,side:quickTeam.value,playerId:quickPlayer,operator};
+  const input={kind:button.dataset.kind,side:quickSide,playerId:quickPlayer,operator};
   saving=true;quickStatus.textContent='Guardando…';refreshQuick(true);
   try{
    const person=Object.values(roster[input.side]?.players||{}).find(player=>player.id===quickPlayer);
@@ -5499,16 +5515,24 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
 @media(orientation:portrait){#p76QuickPlays section{grid-template-columns:1fr}}
 </style>
 <style>
-#p76QuickPlays .p76-register-scoreboard{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:5px;padding:6px;border:1px solid #f48a33;border-radius:10px;background:#081422;text-align:center}
-.p76-register-team,.p76-register-game-time{display:grid;align-content:center;justify-items:center;gap:2px;padding:4px 7px;background:#10243a;border:1px solid #355674;border-radius:6px;min-width:0}
-.p76-register-team span{font-size:clamp(10px,2vw,17px);font-weight:800;overflow-wrap:anywhere}
-.p76-register-team strong{font-size:clamp(20px,4vw,34px);line-height:1;font-variant-numeric:tabular-nums}
-.p76-register-team small{color:#c9dbec}
-.p76-register-game-time b{color:#dbeeff}
-#p76RegisterClock{color:#ffb65b;font-size:clamp(19px,4vw,32px);font-weight:900;font-variant-numeric:tabular-nums}
-#p76QuickPlays [aria-label="Acciones rápidas"]{grid-template-columns:repeat(6,minmax(0,1fr))}
-#p76QuickPlays [aria-label="Acciones rápidas"]>button{grid-column:span 2}
-#p76QuickPlays [aria-label="Acciones rápidas"]>:is([data-kind="ast"],#p76RegisterUndo){grid-column:span 3}
+#p76QuickPlays .p76-register-scoreboard{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:3px;padding:3px;border:1px solid #f48a33;border-radius:8px;background:#081422;text-align:center}
+#p76QuickPlays .p76-register-team,.p76-register-game-time{display:grid;align-items:center;gap:3px;padding:2px 3px;background:#10243a;color:#fff;border:1px solid #355674;border-radius:5px;min-width:0}
+#p76QuickPlays .p76-register-team{grid-template-columns:minmax(0,1fr) auto auto;min-height:44px}
+#p76QuickPlays .p76-register-team[data-register-side="away"]{grid-template-columns:auto auto minmax(0,1fr)}
+#p76QuickPlays .p76-register-team[aria-pressed="true"]{background:#263043;border-color:#ff9a44;box-shadow:inset 0 -2px #ff9a44}
+.p76-register-name{font-size:clamp(10px,2.1vw,16px);font-weight:800;line-height:1.1;overflow-wrap:anywhere}
+.p76-register-score{display:grid;place-items:center;width:clamp(28px,7vw,42px);aspect-ratio:1;background:#081422;border:1px solid #8fb7d3;border-radius:3px;font-size:clamp(14px,3.7vw,24px);font-variant-numeric:tabular-nums}
+.p76-register-fouls{display:flex;gap:clamp(1px,.4vw,3px)}
+.p76-register-fouls i{width:clamp(4px,1.35vw,9px);aspect-ratio:1;border:1px solid #aebfd1;border-radius:50%;box-sizing:border-box}
+.p76-register-fouls i.on{background:#f45b60;border-color:#ff8f92}
+.p76-register-game-time{align-content:center;justify-items:center}
+.p76-register-game-time b{color:#dbeeff;font-size:11px}
+#p76RegisterClock{color:#ffb65b;font-size:clamp(15px,3vw,26px);line-height:1.05;font-weight:900;font-variant-numeric:tabular-nums}
+#p76QuickPlays [aria-label="Acciones rápidas"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+#p76QuickPlays #p76RegisterAndOne{min-width:0;min-height:45px;padding:3px;border:1px solid #8fb7d3;border-radius:9px;background:linear-gradient(90deg,#087627 50%,#b71724 50%);color:white}
+#p76RegisterAndOne strong,#p76RegisterAndOne small{display:block;line-height:1.05}
+#p76RegisterAndOne strong{font-size:17px}
+#p76RegisterAndOne small{font-size:clamp(9px,1.6vw,13px)}
 #p76QuickPlays #p76RegisterUndo{--p76-action-color:#343b44;background:var(--p76-action-color);color:white;border:1px solid #aeb7c1;border-radius:9px}
 #p76QuickPlays [data-kind="1"],#p76QuickPlays [data-kind="2"],#p76QuickPlays [data-kind="3"]{--p76-action-color:#087627;background:var(--p76-action-color)}
 #p76QuickPlays [data-kind="personal"]{--p76-action-color:#b71724;background:var(--p76-action-color)}
@@ -5545,22 +5569,16 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
 </style>
 <style id="p76-compact-register">
 #p76QuickPlays{padding:5px}
-#p76QuickPlays .p76-register-scoreboard{gap:4px;padding:3px}
-#p76QuickPlays .p76-register-team,#p76QuickPlays .p76-register-game-time{padding:2px 5px;gap:0}
-#p76QuickPlays .p76-register-team strong{font-size:clamp(18px,3vw,27px)}
-#p76QuickPlays .p76-register-team small,#p76QuickPlays .p76-register-game-time b{font-size:11px}
-#p76QuickPlays #p76RegisterClock{font-size:clamp(17px,3vw,26px);line-height:1.05}
-#p76QuickPlays .p76-register-toolbar{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:2px 0;flex-wrap:wrap}
-#p76QuickPlays .p76-register-toolbar label{align-items:center;margin:0;font-size:12px}
-#p76QuickPlays .p76-register-toolbar select{min-height:26px;max-width:min(46vw,220px)}
-#p76QuickPlays .p76-register-toolbar button{min-height:28px;padding:3px 8px}
+#p76QuickPlays .p76-register-status{margin:3px 0 0;font-size:12px}
+#p76QuickPlays .p76-register-status:empty{display:none}
 #p76QuickPlays section{gap:5px}
 #p76QuickPlays .p76-roster-register{padding:4px}
 #p76QuickPlays [aria-label="Dorsales"]{gap:4px;margin-top:3px}
 #p76QuickPlays [data-player]{min-height:40px}
 #p76QuickPlays [data-kind],#p76QuickPlays #p76RegisterUndo{min-height:45px}
-#p76QuickPlays footer{padding:2px 0;gap:4px}
-#p76QuickPlays footer p{margin:0}
+@media (orientation:portrait){
+ #p76QuickPlays [aria-label="Dorsales"]{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
 @media (orientation:landscape) and (max-height:420px){
  #p76QuickPlays [data-kind] strong{font-size:17px}
  #p76QuickPlays .p76-register-icon{width:15px}
