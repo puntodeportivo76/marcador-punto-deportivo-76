@@ -4938,11 +4938,13 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  overflow-y:hidden!important;
 }
 #controls #p76Tabs > button[data-tab] {
- flex:1 0 auto!important;
+ flex:1 0 max-content!important;
+ width:auto!important;
+ max-width:none!important;
  white-space:nowrap!important;
  overflow-wrap:normal!important;
 }
-#controls #p76Tabs button[data-tab="8"]{order:5!important}
-#controls #p76Tabs button[data-tab="10"]{order:6!important}
-#controls #p76Tabs button[data-tab="7"]{order:7!important}
+#controls #p76Tabs > button[data-tab="8"].p76-tab{order:5!important}
+#controls #p76Tabs > button[data-tab="10"].p76-tab{order:6!important}
+#controls #p76Tabs > button[data-tab="7"].p76-tab{order:7!important}
 </style>
