@@ -1597,7 +1597,7 @@ function draw(){
  $("homePos").classList.toggle("on",state.possession==="home");$("awayPos").classList.toggle("on",state.possession==="away");
  $("homeColorBox").style.background=state.homeColor||"#ff6500";$("awayColorBox").style.background=state.awayColor||"#13aef5";$("homeLogo").src=state.homeLogo||"";$("awayLogo").src=state.awayLogo||"";$("homeLogo").classList.toggle("show",!!state.homeLogo);$("awayLogo").classList.toggle("show",!!state.awayLogo);
  $("period").textContent=(state.q==="EX"?"OT"+(Number(state.overtimeNumber)||1):"P"+(state.q||1));$("clock").textContent=mainClockLabel(state);
- if(control){for(const [side,id] of [["home","hTeamFoulCount"],["away","aTeamFoulCount"]]){const count=collectiveCount(state,side),field=$(id),label=count+(count>=4?" · En penalización":"");if(field.textContent!==label)field.textContent=label;field.classList.toggle("p76-penalty",count>=4);}const hn=state.homeName||"LOCAL", an=state.awayName||"VISITA";$("hTitle").textContent=hn;$("aTitle").textContent=an;$("hFoulsTitle").textContent=hn+" • FALTAS";$("aFoulsTitle").textContent=an+" • FALTAS";$("hColorLabel").textContent="Color "+hn;$("aColorLabel").textContent="Color "+an;$("hNameLabel").textContent=hn;$("aNameLabel").textContent=an;if(!editH && document.activeElement!==$("hi"))$("hi").value=hn;if(!editA && document.activeElement!==$("ai"))$("ai").value=an;if(!editC)$("ci").value=fmt(sec());$("hc").value=state.homeColor||"#ff6500";$("ac").value=state.awayColor||"#13aef5";$("sb").textContent=state.clockRunning?"❚❚":"▶"}
+ if(control){for(const [side,id] of [["home","hTeamFoulCount"],["away","aTeamFoulCount"]]){const count=collectiveCount(state,side),field=$(id),label=count+(count>=4?" · En penalización":"");if(field.textContent!==label)field.textContent=label;field.classList.toggle("p76-penalty",count>=4);}const hn=state.homeName||"LOCAL", an=state.awayName||"VISITA";$("hTitle").textContent=hn;$("aTitle").textContent=an;$("hFoulsTitle").textContent=hn+" • FALTAS";$("aFoulsTitle").textContent=an+" • FALTAS";$("hColorLabel").textContent="Color "+hn;$("aColorLabel").textContent="Color "+an;$("hNameLabel").textContent=hn;$("aNameLabel").textContent=an;if(!editH && document.activeElement!==$("hi"))$("hi").value=hn;if(!editA && document.activeElement!==$("ai"))$("ai").value=an;if(!editC)$("ci").value=fmt(sec());$("sb").textContent=state.clockRunning?"❚❚":"▶"}
 }
 async function save(x){if(!authUser){if(control)authMessage.textContent="Inicia sesión para modificar el marcador.";return;}state={...state,...x};draw();try{const {finalOverlay, scoreboardVisible, homeName, awayName, ...scoreboard} = x; await update(gameRef,scoreboard)}catch(e){if(control)authMessage.textContent="Firebase rechazó el cambio. Revisa las reglas de seguridad.";console.error(e)}}
 onValue(gameRef,s=>{if(s.exists()){const {homeName,awayName,...scoreboardData}=s.val()||{};state={...state,...scoreboardData};}else if(authUser){const {homeName,awayName,...initialScoreboard}=state;set(gameRef,initialScoreboard);}draw()},e=>{console.error(e);if(control)authMessage.textContent="No se pudo leer el marcador. Revisa las reglas de lectura."});
@@ -1967,7 +1967,7 @@ if(control){
  };
 }
 if(control){
- $("hi").oninput=()=>editH=true;$("ai").oninput=()=>editA=true;$("ci").oninput=()=>editC=true;$("hc").oninput=()=>save({...state,homeColor:$("hc").value});$("ac").oninput=()=>save({...state,awayColor:$("ac").value});
+ $("hi").oninput=()=>editH=true;$("ai").oninput=()=>editA=true;$("ci").oninput=()=>editC=true;
  $("hm").onclick=()=>recordBasket("home",-1);$("h1").onclick=()=>recordBasket("home",1);$("h2").onclick=()=>recordBasket("home",2);$("h3").onclick=()=>recordBasket("home",3);
  $("am").onclick=()=>recordBasket("away",-1);$("a1").onclick=()=>recordBasket("away",1);$("a2").onclick=()=>recordBasket("away",2);$("a3").onclick=()=>recordBasket("away",3);
  $("hfm").onclick=()=>undoCollectiveFoul("home");$("hf").onclick=()=>registerCollectiveFoul("home");$("afm").onclick=()=>undoCollectiveFoul("away");$("af").onclick=()=>registerCollectiveFoul("away");
@@ -3035,7 +3035,7 @@ function pick(side){
  }
 }
 function readImage(file){return new Promise((resolve,reject)=>{if(!file||!file.type.startsWith('image/'))return reject(new Error('Selecciona una imagen válida'));const r=new FileReader();r.onerror=()=>reject(new Error('No se pudo leer el archivo'));r.onload=()=>{const img=new Image();img.onerror=()=>reject(new Error('No se pudo abrir la imagen'));img.onload=()=>{const c=document.createElement('canvas'),scale=Math.min(1,512/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));c.getContext('2d').drawImage(img,0,0,c.width,c.height);resolve(c.toDataURL('image/png'))};img.src=r.result};r.readAsDataURL(file)})}
-for(const side of ['home','away']){const c=which[side];el(c.name).addEventListener('input',()=>{draft[side]=true;const field=el(c.name),pos=field.selectionStart;field.value=field.value.toLocaleUpperCase('es-CL');try{field.setSelectionRange(pos,pos)}catch(_){}});el(c.color).addEventListener('input',()=>{draft[side]=true});el(c.catalog).addEventListener('change',()=>pick(side));el(c.catalog).addEventListener('input',()=>pick(side));el(c.file).addEventListener('change',async e=>{try{logoUI(side,await readImage(e.target.files[0]));draft[side]=true;msg('Escudo preparado. Guarda para conservarlo en Firebase.')}catch(err){msg(err.message)}})}
+for(const side of ['home','away']){const c=which[side];el(c.name).addEventListener('input',()=>{draft[side]=true;const field=el(c.name),pos=field.selectionStart;field.value=field.value.toLocaleUpperCase('es-CL');try{field.setSelectionRange(pos,pos)}catch(_){}});for(const event of ['input','change'])el(c.color).addEventListener(event,()=>{draft[side]=true});el(c.catalog).addEventListener('change',()=>pick(side));el(c.catalog).addEventListener('input',()=>pick(side));el(c.file).addEventListener('change',async e=>{try{logoUI(side,await readImage(e.target.files[0]));draft[side]=true;msg('Escudo preparado. Guarda para conservarlo en Firebase.')}catch(err){msg(err.message)}})}
 function collect(side){const c=which[side];return {name:safe(el(c.name).value),color:el(c.color).value,logo:logos[side]||''}}
 async function saveTeams(){
  if(!currentUser){msg('Inicia sesión para aplicar los equipos.');return}
@@ -3043,7 +3043,7 @@ async function saveTeams(){
  if(!home.name||!away.name){msg('Ingresa los nombres de ambos equipos.');return}
  try{
   await update(ref(db),{'teamIntroOverlay/homeName':home.name,'teamIntroOverlay/awayName':away.name,'teamIntroOverlay/homeLogo':home.logo,'teamIntroOverlay/awayLogo':away.logo,'marcador/homeLogo':home.logo,'marcador/awayLogo':away.logo,'marcador/homeColor':home.color,'marcador/awayColor':away.color});
-  draft.home=false;draft.away=false;msg('Equipos, escudos y colores aplicados al partido. Para conservar el color en el catálogo, pulsa Guardar en catálogo.');
+  draft.home=false;draft.away=false;msg('Colores aplicados al partido · '+home.name+' '+home.color.toUpperCase()+' · '+away.name+' '+away.color.toUpperCase()+'. Usa Guardar en catálogo para reutilizarlos.');
  }catch(err){msg(err.code==='PERMISSION_DENIED'||err.code==='permission_denied'?'Firebase denegó guardar en el partido. Revisa las reglas de escritura.':'Error Firebase: '+err.message)}
 }
 async function saveCatalog(){
@@ -5025,6 +5025,14 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  document.addEventListener('visibilitychange',renderRegisterClock);
  const actionLabels={...window.p76PlayLabels,'1':'+1','2':'+2','3':'+3',personal:'Falta personal',technical:'Técnica',unsportsmanlike:'Antideportiva',disqualifying:'Descalificante'};
  let quickPlayer='',quickRoster;
+ function teamColor(value,fallback='#52677b'){
+  return /^#[0-9a-f]{6}$/i.test(value||'')?value:fallback;
+ }
+ function dorsalInk(color){
+  const channels=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)
+   .map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4);
+  return .2126*channels[0]+.7152*channels[1]+.0722*channels[2]>.179?'#000':'#fff';
+ }
  function refreshQuick(active){
   quick.hidden=!active;
   if(!active){clearTimeout(clockTimer);return}
@@ -5058,6 +5066,9 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
     return button;
    }));
   }
+  const color=teamColor(live[side+'Color'],'#ffffff');
+  numbers.style.setProperty('--p76-jersey',color);
+  numbers.style.setProperty('--p76-jersey-ink',dorsalInk(color));
   const selected=Object.values(roster[side]?.players||{}).find(player=>player.id===quickPlayer);
   quick.querySelector('#p76SelectedPlayer').textContent=selected?['#'+selected.number,selected.name].join(' · '):'Ningún dorsal seleccionado';
   for(const button of actions.querySelectorAll('[data-kind]'))button.disabled=!quickPlayer||saving||live.breakActive||live.p76PeriodClosed;
@@ -5084,7 +5095,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  const icon=key=>{
   const span=document.createElement('span');
   span.className='p76-register-icon';span.setAttribute('aria-hidden','true');
-  span.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+drawings[key]+'</svg>';
+  span.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(drawings[key]||drawings[({technical:'personal',unsportsmanlike:'personal',disqualifying:'personal',ftMiss:'1',twoMiss:'2',threeMiss:'3'})[key]]||'<path d="M5 6h14M5 12h14M5 18h14"/>')+'</svg>';
   return span;
  };
  undo.prepend(icon('undo'));
@@ -5181,7 +5192,8 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
        :kind==='foul'?'Falta'+(event.type?' · '+event.type:'')
        :'Corrección '+event.before+' → '+event.after+' · '+event.reason;
       const cancelled=kind==='play'&&event.voidedAt||kind==='score'&&record.historyCorrections?.[eventId]?.after===0||kind==='foul'&&event.correctedAt;
-      events.push({side,period,kind,ms:event.clockMs,at:event.recordedAt,label:label+(cancelled?' · Anulada':''),player:player?.name,score:event.score,note:event.note,operator:event.operator});
+      const action=kind==='score'?String(event.points):kind==='foul'?event.type||'personal':kind==='correction'?'undo':event.kind;
+      events.push({side,period,kind,action,ms:event.clockMs,at:event.recordedAt,label:label+(cancelled?' · Anulada':''),player:player?.name,score:event.score,note:event.note,operator:event.operator});
      }
     }
    }
@@ -5194,8 +5206,15 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
     const row=document.createElement('li'),seconds=Math.ceil(Math.max(0,event.ms||0)/1000);
     const time=event.ms==null?'':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
     const name=event.side?(match?.[event.side+'Team']||(event.side==='home'?'Local':'Visita')):'';
-    if(event.side)row.style.setProperty('--team-color',match?.[event.side+'Color']||(active?live[event.side+'Color']:'')||'#52677b');
-    row.textContent=[event.period,time,name,event.label,event.player,event.score,event.note].filter(Boolean).join(' · ');
+    if(event.side)row.style.setProperty('--team-color',teamColor(match?.[event.side+'Color']||(active?live[event.side+'Color']:'')));
+    const badge=document.createElement('span');
+    badge.className='p76-chronicle-action';
+    badge.dataset.action=event.action||'operation';
+    badge.setAttribute('aria-hidden','true');
+    badge.append(icon(event.action));
+    const detail=document.createElement('span');
+    detail.textContent=[event.period,time,name,event.label,event.player,event.score,event.note].filter(Boolean).join(' · ');
+    row.append(badge,detail);
     if(event.operator)row.title='Operador: '+event.operator;
     return row;
    });
@@ -5344,3 +5363,15 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
 }
 </style>
 <style>#controls button[hidden]{display:none!important}</style>
+<style>
+#p76QuickPlays [data-player]{color:var(--p76-jersey-ink,#000)}
+#p76QuickPlays [data-player]::before,#p76QuickPlays [data-player][aria-pressed="true"]::before{background:var(--p76-jersey,#fff)}
+#p76ChronicleList li{display:flex;gap:8px;align-items:center;border-left-width:6px}
+.p76-chronicle-action{display:grid;place-items:center;flex:0 0 34px;height:32px;border:1px solid #8fb7d3;border-radius:7px;color:#fff;background:#174586}
+.p76-chronicle-action .p76-register-icon{width:20px;margin:0}
+.p76-chronicle-action:is([data-action="1"],[data-action="2"],[data-action="3"]){background:#087627}
+.p76-chronicle-action:is([data-action="personal"],[data-action="shooting"],[data-action="technical"],[data-action="unsportsmanlike"],[data-action="disqualifying"],[data-action="bench"],[data-action="coach"]){background:#b71724}
+.p76-chronicle-action:is([data-action="orb"],[data-action="drb"]){background:#1249a4}
+.p76-chronicle-action[data-action="ast"]{background:#a64c05}
+.p76-chronicle-action:is([data-action="undo"],[data-action="operation"]){background:#343b44}
+</style>
