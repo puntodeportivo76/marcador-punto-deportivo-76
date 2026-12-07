@@ -1307,7 +1307,7 @@ html.p76OverlayMode #p76TimingBreakDisplay:not([hidden]){position:fixed;inset:0;
 <div class="v8-middle"><b id="v8Period">P1</b><strong id="v8Clock">10:00</strong><small id="v8Possession">SIN POSESIÓN</small><small>24s: <b id="v8Shot">—</b></small></div>
 <div class="v8-points" id="v8AwayScore">0</div>
 <div class="v8-team v8-visit"><span class="v8-color" id="v8AwayColor"></span><div class="v8-name" id="v8AwayName">VISITA</div><div class="v8-sub">FALTAS <b id="v8AwayFouls">0</b> · T <b id="v8AwayTimeouts">0</b></div></div>
-</div></div><a class="p76-extra-btn" href="?view=scoreboard" rel="noopener" target="_blank">Abrir marcador en pantalla</a></div></div><div class="p76-tabpanel" data-panel="6"><div class="p76-group" id="p76Players"><div class="v6rosterlayout"><div class="v6rosterleft"><h3>Equipo y categoría</h3><label>Equipo<select id="p76Team"><option value="home">LOCAL</option><option value="away">VISITA</option></select></label><label>Categoría<input id="p76Category" placeholder="U13" value="U13"/></label><p class="p76-help" id="p76PlayerStatus">Inicia sesión para cargar el catálogo.</p><p class="p76-help">Máximo 12 jugadoras por equipo. Guarda la nómina antes del partido.</p></div><div class="v6rosterright"><div class="v6rosterhead">Editar jugadoras</div><div class="v6nav"><button id="v6Prev">◀</button><span id="v6Index">Jugadora 0 de 0</span><button id="v6Next">▶</button></div><div id="p76Roster"></div><div class="v7rosteractions"><div class="p76-grid-two"><button class="p76-extra-btn" id="p76AddPlayer">+ Nueva jugadora</button><button class="p76-extra-btn" id="p76SaveRoster">Guardar nómina</button></div><div class="p76-grid-two"><button class="p76-extra-btn" id="p76Export">Descargar CSV</button><label class="p76-extra-btn">Importar CSV <input accept=".csv,text/csv" id="p76Import" style="display:none" type="file"/></label></div></div></div></div></div></div>
+</div></div><a class="p76-extra-btn" href="?view=scoreboard" rel="noopener" target="_blank">Abrir marcador en pantalla</a></div></div><div class="p76-tabpanel" data-panel="6"><div class="p76-group" id="p76Players"><div class="v6rosterlayout"><div class="v6rosterleft"><h3>Equipo y categoría</h3><label>Equipo<select id="p76Team"><option value="home">LOCAL</option><option value="away">VISITA</option></select></label><label>Categoría<select id="p76Category"><option>U9</option><option>U11</option><option>U12</option><option selected>U13</option><option>U14</option><option>U15</option><option>U16</option><option>U17</option><option>U18</option><option>U19</option><option>U21</option><option>Adulto</option><option>Máster</option></select></label><label>Género<select id="p76Gender"><option value="femenino">Femenino</option><option value="masculino">Masculino</option></select></label><p class="p76-help" id="p76PlayerStatus">Inicia sesión para cargar el catálogo.</p><p class="p76-help">Máximo 12 jugadoras por equipo. Guarda la nómina antes del partido.</p></div><div class="v6rosterright"><div class="v6rosterhead">Editar jugadoras</div><div class="v6nav"><button id="v6Prev">◀</button><span id="v6Index">Jugadora 0 de 0</span><button id="v6Next">▶</button></div><div id="p76Roster"></div><div class="v7rosteractions"><div class="p76-grid-two"><button class="p76-extra-btn" id="p76AddPlayer">+ Nueva jugadora</button><button class="p76-extra-btn" id="p76SaveRoster">Guardar nómina</button></div><div class="p76-grid-two"><button class="p76-extra-btn" id="p76Export">Descargar CSV</button><label class="p76-extra-btn">Importar CSV <input accept=".csv,text/csv" id="p76Import" style="display:none" type="file"/></label></div></div></div></div></div></div>
 <div class="p76-tabpanel" data-panel="8"><div class="p76-group p76-statistics"><div class="p76-stats-toolbar"><strong>ESTADÍSTICAS POR JUGADORA</strong><label>Equipo <select id="p76StatsTeam"><option value="home">LOCAL</option><option value="away">VISITA</option></select></label><button class="p76-extra-btn" id="p76StatsRefresh" type="button">Actualizar</button><button class="p76-extra-btn" id="p76RepairRoster" type="button">Recuperar nómina</button><button class="p76-extra-btn" id="p76DownloadMatch" type="button" disabled title="Disponible al finalizar el partido">Descargar</button></div><p id="p76StatsStatus" class="p76-help">Selecciona un equipo para consultar sus estadísticas.</p><div class="p76-stats-scroll"><table class="p76-stats-table"><thead><tr><th>N.º</th><th>Jugadora</th><th>+1</th><th>+2</th><th>+3</th><th>PTS</th><th>Faltas</th><th>RO</th><th>RD</th><th>REB</th><th>AS</th><th>FR</th><th>ROB</th><th>BL</th><th>PER</th><th>TL−</th><th>T2−</th><th>T3−</th><th>% TL</th><th>% T2</th><th>% T3</th></tr></thead><tbody id="p76StatsRows"><tr><td colspan="7">Sin datos cargados</td></tr></tbody><tfoot id="p76StatsTotals"></tfoot></table></div><p class="p76-help">+1, +2 y +3 son canastas registradas. PTS incluye los ajustes por descuentos de −1. Los puntos del equipo sin jugadora seleccionada no se asignan individualmente.</p></div></div><div class="p76-tabpanel" data-panel="7"><div class="p76-group p76-settings"><h3>Configuración y acceso</h3><p>Administración de la sesión del control remoto.</p><p id="p76SessionInfo">Sesión activa</p><button class="p76-extra-btn" id="p76AdministrativeClose" type="button" disabled>Cierre administrativo</button><button class="p76-extra-btn" id="p76HistoryOpen" type="button">Historial y correcciones</button><button class="p76-extra-btn" id="p76LogoutSettings" type="button">Cerrar sesión</button></div></div><div class="footer">CONTROL REMOTO • PUNTO DEPORTIVO 76</div>
 </div>
 </section>
@@ -2157,7 +2157,10 @@ const cfg={apiKey:'AIzaSyDWTIbXWPi7vfne3A3B8QE_oNOm1I_XBIM',authDomain:'p76---de
 const app=getApps()[0]||initializeApp(cfg),db=getDatabase(app),auth=getAuth(app),$=id=>document.getElementById(id);
 let user=null,side='home',category='U13',teamName='LOCAL',players=[],locked=false,matchId='',matchStarted=false,game={},savedStats={},synced={points:0,fouls:0};
 const slug=s=>encodeURIComponent(String(s).trim().toLowerCase().replace(/[.#$\[\]/]/g,'_'));
-const clubKey=()=>slug(teamName),catKey=()=>slug(category);
+const rosterCategoryKey=(category,gender)=>slug(gender==='masculino'?`${category} masculino`:category);
+const selectedGender=()=>$('p76Gender').value;
+let gender='femenino', rosterLoad=0, rosterReady=0;
+const clubKey=()=>slug(teamName),catKey=()=>rosterCategoryKey(category,gender);
 const rosterRef=()=>ref(db,`p76Jugadores/nominas/${matchId}/${side}`);
 const statsRef=()=>ref(db,`p76Jugadores/estadisticas/${matchId}/${side}`);
 const syncRef=()=>ref(db,`p76Jugadores/sincronizacion/${matchId}/${side}`);
@@ -2189,31 +2192,39 @@ function render(){
 }
 async function refresh(){
  if(!user)return;
- side=$('p76Team').value;category=$('p76Category').value.trim()||'U13';teamName=(side==='home'?game.homeName:game.awayName)||side.toUpperCase();
+ const request=++rosterLoad;
+ side=$('p76Team').value;gender=selectedGender();category=$('p76Category').value.trim()||'U13';teamName=(side==='home'?game.homeName:game.awayName)||side.toUpperCase();
  const start=await get(ref(db,'p76Jugadores/partidoActual'));
+ if(request!==rosterLoad)return;
  matchId=start.val()?.id||'preparacion';matchStarted=!!start.val()?.started;
  const [r,c,st,sy]=await Promise.all([get(rosterRef()),get(catalogRef()),get(statsRef()),get(syncRef())]);
+ if(request!==rosterLoad)return;
  const roster=r.val();locked=matchStarted||!!roster?.locked;
- players=Array.isArray(roster?.players)?roster.players:(Object.values(c.val()||{}).slice(0,12).map(x=>({...x})));
+ const matches=roster?.team===teamName&&roster.category===category&&(roster.gender||'femenino')===gender;
+ players=matches&&Array.isArray(roster.players)?roster.players:(Object.values(c.val()||{}).slice(0,12).map(x=>({...x})));
+ rosterReady=request;
  savedStats=st.val()||{};synced=sy.val()||{points:0,fouls:0};
- status(`${teamName} · ${category} · ${players.length}/12 jugadores · ${locked?'Nómina bloqueada':'Editable hasta iniciar el partido'}`);render();
+ status(`${teamName} · ${category} · ${gender==='masculino'?'Masculino':'Femenino'} · ${players.length}/12 jugadores · ${locked?'Nómina bloqueada':'Editable hasta iniciar el partido'}`);render();
 }
 onAuthStateChanged(auth,u=>{user=u;if(u)refresh().catch(e=>status('Error Firebase: '+e.message));else{players=[];locked=false;status('Inicia sesión para administrar jugadores.');render()}});
 onValue(ref(db,'teamIntroOverlay'),s=>{const v=s.val()||{};game.homeName=v.homeName||'LOCAL';game.awayName=v.awayName||'VISITA';$('p76Team').options[0].textContent=game.homeName;$('p76Team').options[1].textContent=game.awayName;document.getElementById('v12TeamHome').textContent=String(game.homeName||'LOCAL').toUpperCase()+' · '+String(document.getElementById('p76Category')?.value||'U13').toUpperCase();document.getElementById('v12TeamAway').textContent=String(game.awayName||'VISITA').toUpperCase()+' · '+String(document.getElementById('p76Category')?.value||'U13').toUpperCase();if(user)refresh().catch(console.error)});
 onValue(ref(db,'marcador'),s=>{game={...game,...(s.val()||{})}});
-$('p76Team').onchange=()=>refresh().catch(e=>status(e.message));$('p76Category').onchange=()=>{refresh().catch(e=>status(e.message));v5LoadPlayers().catch(console.warn)};
+$('p76Team').onchange=()=>refresh().catch(e=>status(e.message));$('p76Category').onchange=$('p76Gender').onchange=()=>{refresh().catch(e=>status(e.message));v5LoadPlayers().catch(console.warn)};
 $('p76AddPlayer').onclick=()=>{if(!locked&&players.length<12){players.push({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),number:'',name:''});v6Selected=players.length-1;render()}};
 $('p76SaveRoster').onclick=async()=>{
- if(!user||locked)return;
+ if(!user||locked||!rosterReady||rosterReady!==rosterLoad)return;
+ const request=rosterLoad;
  const list=players.map(p=>({...p,name:p.name.trim(),number:p.number.trim()}));
  if(list.some(p=>!p.name||!p.number)||new Set(list.map(p=>p.number)).size!==list.length){alert('Completa nombres y números únicos.');return}
  if(list.length>12){alert('Máximo 12 jugadores.');return}
  try{
  const liveMatch=await get(ref(db,'p76Jugadores/partidoActual'));
  if(liveMatch.val()?.started || (liveMatch.val()?.id||'preparacion')!==matchId){await refresh();status('Partido iniciado o cambiado: no se permite modificar la nómina.');return}
- const current=await get(rosterRef());if(current.val()?.locked){await refresh();return}
- const updates={};list.forEach(p=>{updates[`p76Jugadores/catalogos/${clubKey()}/${catKey()}/${p.id}`]={id:p.id,name:p.name,number:p.number,club:teamName,category}});
- updates[`p76Jugadores/nominas/${matchId}/${side}`]={team:teamName,category,players:list,locked:false};await update(ref(db),updates);status('Nómina y catálogo guardados en Firebase.');await refresh();await v5LoadPlayers().catch(console.warn);
+ if(request!==rosterLoad)return;
+ const current=await get(rosterRef());if(request!==rosterLoad)return;
+ if(current.val()?.locked){await refresh();return}
+ const updates={};list.forEach(p=>{updates[`p76Jugadores/catalogos/${clubKey()}/${catKey()}/${p.id}`]={id:p.id,name:p.name,number:p.number,club:teamName,category,gender}});
+ updates[`p76Jugadores/nominas/${matchId}/${side}`]={team:teamName,category,gender,players:list,locked:false};await update(ref(db),updates);status('Nómina y catálogo guardados en Firebase.');await refresh();await v5LoadPlayers().catch(console.warn);
  }catch(e){status('Error al guardar: '+e.message)}
 };
 $('p76Export').onclick=()=>{const csv='equipo,categoria,numero,nombre\n'+players.map(p=>[teamName,category,p.number,p.name].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='P76_plantilla_jugadores.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
@@ -2308,15 +2319,16 @@ async function p76PrepareMatch(testMode=false){
    showMatchNotice('Selecciona Talento Humano y Tejones Peñaflor en Equipos.',true);return;
   }
   const currentCategory=testMode?'PRUEBA REGISTRO 12':$('p76Category').value.trim()||'U13';
+  const matchGender=testMode?'femenino':selectedGender();
   const preparationId=existing.id||'preparacion';
   const matchTiming=window.p76Timing.timingConfig(timingSnap.val()||{});
   const makeRoster=(which,name,roster,catalog)=>{
-   if(testMode)return {team:name,category:currentCategory,players:p76TestRoster(name),source:'prueba'};
-   const saved=Array.isArray(roster?.players)&&roster.team===name&&roster.category===currentCategory;
-   return {team:name,category:currentCategory,
+   if(testMode)return {team:name,category:currentCategory,gender:matchGender,players:p76TestRoster(name),source:'prueba'};
+   const saved=Array.isArray(roster?.players)&&roster.team===name&&roster.category===currentCategory&&(roster.gender||'femenino')===matchGender;
+   return {team:name,category:currentCategory,gender:matchGender,
     players:eligiblePlayers(saved?roster.players:Object.values(catalog||{})),source:saved?'nomina':'catalogo'};
   };
-  const catalogKey=name=>[slug(name),slug(currentCategory)];
+  const catalogKey=name=>[slug(name),rosterCategoryKey(currentCategory,matchGender)];
   const loadTeam=async(which,name)=>{
    if(testMode)return makeRoster(which,name);
    const [teamKey,categoryKey]=catalogKey(name);
@@ -2333,7 +2345,7 @@ async function p76PrepareMatch(testMode=false){
   if(blocked){showMatchNotice(blocked+' Local: '+home.players.length+' · Visita: '+away.players.length,true);return}
   const profile=matchTiming.profile==='fiba2026'?'FIBA 2026':'Personalizado';
   const detail=homeTeam+' · '+home.players.length+' / '+awayTeam+' · '+away.players.length+
-   ' · '+profile+' · '+Math.floor(matchTiming.period/60)+':'+String(matchTiming.period%60).padStart(2,'0');
+   ' · '+currentCategory+' '+(matchGender==='masculino'?'Masculino':'Femenino')+' · '+profile+' · '+Math.floor(matchTiming.period/60)+':'+String(matchTiming.period%60).padStart(2,'0');
   if(!await confirmMatch(testMode?'¿Preparar partido ficticio?':'¿Preparar partido?','Preparar',detail)||!user)return;
   const createdAt=Date.now();
   const id='partido_'+createdAt+'_'+crypto.randomUUID().slice(0,8);
@@ -2365,7 +2377,7 @@ async function p76PrepareMatch(testMode=false){
     preparationError(homeTeam,awayTeam,matchTiming,checkedHome.players.length,checkedAway.players.length))return;
    return {...data,marcador:{...live,...initialGame},
     p76Jugadores:{...players,
-     partidoActual:{id,started:true,createdAt,category:currentCategory,homeTeam,awayTeam},
+     partidoActual:{id,started:true,createdAt,category:currentCategory,gender:matchGender,homeTeam,awayTeam},
      nominas:{...players.nominas,[id]:{home:{...checkedHome,locked:true},away:{...checkedAway,locked:true}}}}};
   },{applyLocally:false});
   if(!result.committed||result.snapshot.child('p76Jugadores/partidoActual/id').val()!==id){
@@ -2834,20 +2846,21 @@ function p76DisplayTeam(which){
 }
 async function p76ResolveRoster(which,match){
  const club=p76DisplayTeam(which),cat=String(match.category||$('p76Category')?.value||'U13').trim()||'U13';
+ const rosterGender=match.gender||(match.started?'femenino':selectedGender());
  const candidates=[`p76Jugadores/nominas/${match.id||'preparacion'}/${which}`];
  if(match.id!=='preparacion')candidates.push(`p76Jugadores/nominas/preparacion/${which}`);
  let active=null,source='',errors=[];
- for(const path of candidates){try{const val=(await get(ref(db,path))).val();if(path===candidates[0])active=val;if(Array.isArray(val?.players)&&val.players.length)return {list:val.players,source:path,active,club,cat,errors};}catch(e){errors.push(path+': '+e.message)}}
+ for(const path of candidates){try{const val=(await get(ref(db,path))).val();if(path===candidates[0])active=val;if(val?.team===club&&val.category===cat&&(val.gender||'femenino')===rosterGender&&Array.isArray(val.players)&&val.players.length)return {list:val.players,source:path,active,club,cat,errors};}catch(e){errors.push(path+': '+e.message)}}
  const names=[club,match[which+'Team'],which==='home'?game.homeName:game.awayName].filter(Boolean);
  for(const name of [...new Set(names)]){
-  const path=`p76Jugadores/catalogos/${slug(name)}/${slug(cat)}`;
+  const path=`p76Jugadores/catalogos/${slug(name)}/${rosterCategoryKey(cat,rosterGender)}`;
   try{const val=(await get(ref(db,path))).val()||{};const list=Object.values(val).filter(p=>p&&p.id&&p.name);if(list.length)return {list:list.slice(0,12),source:path,active,club,cat,errors};}
   catch(e){errors.push(path+': '+e.message)}
  }
  // Los partidos antiguos pueden conservar una nómina aunque el partido actual esté vacío.
  try{
   const snap=(await get(ref(db,'p76Jugadores/nominas'))).val()||{};
-  const found=Object.entries(snap).filter(([id])=>id!==match.id).reverse().map(([id,teams])=>({id,r:teams?.[which]})).find(({r})=>Array.isArray(r?.players)&&r.players.length&&String(r.team||'').toLowerCase()===club.toLowerCase()&&String(r.category||cat).toLowerCase()===cat.toLowerCase());
+  const found=Object.entries(snap).filter(([id])=>id!==match.id).reverse().map(([id,teams])=>({id,r:teams?.[which]})).find(({r})=>Array.isArray(r?.players)&&r.players.length&&(r.gender||'femenino')===rosterGender&&String(r.team||'').toLowerCase()===club.toLowerCase()&&String(r.category||cat).toLowerCase()===cat.toLowerCase());
   if(found)return {list:found.r.players,source:`p76Jugadores/nominas/${found.id}/${which}`,active,club,cat,errors};
  }catch(e){errors.push('Historial: '+e.message)}
  return {list:[],source:'',active,club,cat,errors};
