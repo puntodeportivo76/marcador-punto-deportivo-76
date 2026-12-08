@@ -2,6 +2,62 @@
 
 <html lang="es">
 <head>
+<script id="p76-control-diagnostics">
+if(new URLSearchParams(location.search).get('view')!=='scoreboard'){
+ const entries=[];
+ const levels=['debug','info','warn','error'];
+ const redact=text=>String(text).slice(0,1200)
+  .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g,'[correo]')
+  .replace(/https?:\/\/[^\s"<>]+/gi,'[URL]')
+  .replace(/\bBearer\s+[^\s,;]+/gi,'[credencial]')
+  .replace(/\b(password|contraseña|token|apiKey)\s*[:=]\s*[^\s,;]+/gi,'$1=[oculto]');
+ let refresh=()=>{};
+ window.p76Log=(level,source,message,notify=true)=>{
+  entries.push({at:new Date().toISOString(),level,source,message:redact(message)});
+  if(entries.length>300)entries.shift();
+  if(notify)refresh();
+ };
+ for(const method of ['debug','info','log','warn','error']){
+  const original=console[method].bind(console);
+  console[method]=(...args)=>{
+   original(...args);
+   const message=args.map(arg=>arg instanceof Error?arg.message:typeof arg==='string'?arg:'').filter(Boolean).join(' ');
+   if(message)window.p76Log(method==='log'?'info':method,'Consola',message);
+  };
+ }
+ addEventListener('error',event=>{if(event.message)window.p76Log('error','JavaScript',event.message)});
+ addEventListener('unhandledrejection',event=>window.p76Log('error','Promesa',event.reason?.message||(typeof event.reason==='string'?event.reason:'Error sin detalle')));
+ addEventListener('online',()=>window.p76Log('info','Red','Navegador en línea'));
+ addEventListener('offline',()=>window.p76Log('warn','Red','Navegador sin conexión'));
+ document.addEventListener('DOMContentLoaded',()=>{
+  const logout=document.getElementById('p76LogoutSettings');
+  if(!logout)return;
+  const details=document.createElement('details');
+  details.id='p76Diagnostics';
+  details.innerHTML='<summary>Diagnóstico del control remoto</summary><div class="p76-diagnostics-toolbar"><label>Nivel <select><option value="">Todos</option></select></label><button type="button">Descargar JSON</button></div><pre aria-label="Registro de diagnóstico"></pre>';
+  logout.closest('.p76-tabpanel')?.append(details);
+  const select=details.querySelector('select'), output=details.querySelector('pre');
+  const names={debug:'Depuración',info:'Información',warn:'Advertencias',error:'Errores'};
+  levels.forEach(level=>select.add(new Option(names[level],level)));
+  refresh=()=>{
+   if(!details.open)return;
+   output.textContent=entries.filter(entry=>!select.value||entry.level===select.value).slice().reverse()
+    .map(entry=>[new Date(entry.at).toLocaleTimeString('es-CL'),names[entry.level],entry.source,entry.message].join(' · ')).join('\n')||'Sin eventos para este nivel.';
+  };
+  details.ontoggle=select.onchange=refresh;
+  details.querySelector('button').onclick=()=>{
+   const url=URL.createObjectURL(new Blob([JSON.stringify(entries,null,2)],{type:'application/json'}));
+   const link=document.createElement('a');link.href=url;link.download='PD76_diagnostico.json';link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  document.getElementById('p76Tabs')?.addEventListener('click',event=>{
+   const button=event.target.closest('button[data-tab]');
+   if(button)window.p76Log('debug','Navegación',button.textContent.trim());
+  });
+  window.p76Log('info','Control remoto','Diagnóstico iniciado');
+ });
+}
+</script>
 <script id="p76-overlay-mode">
 if(new URLSearchParams(location.search).get("view")==="scoreboard")document.documentElement.classList.add("p76OverlayMode");
 </script>
@@ -5188,16 +5244,22 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  const registerState=document.createElement('p');
  registerState.className='p76-register-status';
  registerState.setAttribute('role','status');
- quick.querySelector('section').before(registerState,quickStatus);
+ quick.append(registerState,quickStatus);
  function sendStatus(status,label){
   status.textContent=label;
   const startedAt=performance.now();
-  const timer=setTimeout(()=>{status.textContent='Esperando confirmación de Firebase…'},2000);
+  window.p76Log?.('debug','Registro','Solicitud enviada a Firebase');
+  const timer=setTimeout(()=>{
+   status.textContent='Esperando confirmación de Firebase…';
+   window.p76Log?.('warn','Firebase','Registro lleva más de 2 s sin confirmación');
+  },2000);
   return ()=>{
    clearTimeout(timer);
    const seconds=(performance.now()-startedAt)/1000;
    if(status.textContent&&status.textContent!==label&&status.textContent!=='Esperando confirmación de Firebase…')
     status.textContent+=' · '+seconds.toLocaleString('es-CL',{minimumFractionDigits:1,maximumFractionDigits:1})+' s';
+   const failed=/^no se|^firebase no|^error|^la .* no se/i.test(status.textContent);
+   window.p76Log?.(failed?'error':'info','Firebase','Registro terminó en '+seconds.toFixed(2)+' s'+(failed?' con error':''));
   };
  }
  const undo=document.createElement('button');
@@ -5762,5 +5824,29 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
 }
 @media (orientation: landscape) and (min-width: 720px) and (max-height: 480px) {
  #controls #p76PanelTiempos .p76-duration-grid{grid-template-columns:minmax(0,1.6fr) repeat(4,minmax(0,1fr))}
+}
+</style>
+<style id="p76-register-diagnostics-fit">
+#p76QuickPlays .p76-register-status{margin:0;line-height:1.15}
+#p76QuickPlays .p76-register-status:last-child{display:block;min-height:15px;padding-top:2px}
+#p76QuickPlays .p76-register-status:last-child:empty{display:block}
+#controls #p76Diagnostics{margin:6px 0;padding:6px;border:1px solid #52677b;border-radius:6px;color:#fff;background:#08192b}
+#p76Diagnostics summary{cursor:pointer;font-size:13px;font-weight:700}
+.p76-diagnostics-toolbar{display:flex;align-items:center;gap:8px;margin:5px 0}
+#p76Diagnostics pre{max-height:min(36dvh,250px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px}
+@media (orientation:landscape) and (max-height:480px){
+ #p76QuickPlays{padding:2px}
+ #p76QuickPlays header{margin-bottom:2px;padding:2px}
+ #p76QuickPlays .p76-register-team{min-height:33px}
+ #p76QuickPlays .p76-register-score{width:30px}
+ #p76QuickPlays [data-player]{min-height:27px;font-size:15px}
+ #p76QuickPlays #p76SelectedPlayer{font-size:11px}
+ #p76QuickPlays :is([data-kind],#p76RegisterUndo),#controls #p76QuickPlays #p76RegisterAndOne{min-height:31px;padding:1px 2px}
+ #p76QuickPlays [data-kind] strong,#p76RegisterAndOne strong{font-size:14px}
+ #p76QuickPlays [data-kind] small,#p76RegisterAndOne small{font-size:9px}
+ #p76QuickPlays .p76-register-icon{width:10px}
+ #p76QuickPlays .p76-and-one-free{margin:2px 0 0;padding:2px;gap:2px}
+ #p76QuickPlays .p76-and-one-free button{min-height:27px}
+ #p76QuickPlays .p76-register-status,#p76RegisterFoulAlerts{font-size:10px}
 }
 </style>
