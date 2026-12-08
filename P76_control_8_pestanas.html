@@ -1932,7 +1932,13 @@ document.addEventListener('click',async event=>{
      },{applyLocally:false});
      const seconds=((performance.now()-started)/1000).toFixed(2);
      if(result.committed&&result.snapshot.exists()){
-      bytes=new TextEncoder().encode(JSON.stringify(result.snapshot.val())).length;
+      const value=result.snapshot.val(),encoder=new TextEncoder();
+      bytes=encoder.encode(JSON.stringify(value)).length;
+      if(path==='marcador'){
+       const fields=Object.entries(value).map(([key,item])=>[key,encoder.encode(JSON.stringify(item)).length])
+        .sort((a,b)=>b[1]-a[1]).slice(0,4);
+       window.p76Log?.('info','Medición Firebase','Campos mayores de marcador: '+fields.map(([key,size])=>key+' '+Math.round(size/1024)+' KiB').join(' · '));
+      }
       const detail=label+' '+seconds+' s · '+Math.round(bytes/1024)+' KiB · '+attempts+' ejecuciones';
       results.push(detail);
       window.p76Log?.('info','Medición Firebase',detail);
@@ -3300,12 +3306,30 @@ function pick(side){
 function readImage(file){return new Promise((resolve,reject)=>{if(!file||!file.type.startsWith('image/'))return reject(new Error('Selecciona una imagen válida'));const r=new FileReader();r.onerror=()=>reject(new Error('No se pudo leer el archivo'));r.onload=()=>{const img=new Image();img.onerror=()=>reject(new Error('No se pudo abrir la imagen'));img.onload=()=>{const c=document.createElement('canvas'),scale=Math.min(1,512/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));c.getContext('2d').drawImage(img,0,0,c.width,c.height);resolve(c.toDataURL('image/png'))};img.src=r.result};r.readAsDataURL(file)})}
 for(const side of ['home','away']){const c=which[side];el(c.name).addEventListener('input',()=>{draft[side]=true;const field=el(c.name),pos=field.selectionStart;field.value=field.value.toLocaleUpperCase('es-CL');try{field.setSelectionRange(pos,pos)}catch(_){}});for(const event of ['input','change'])el(c.color).addEventListener(event,()=>{draft[side]=true});el(c.catalog).addEventListener('change',()=>pick(side));el(c.catalog).addEventListener('input',()=>pick(side));el(c.file).addEventListener('change',async e=>{try{logoUI(side,await readImage(e.target.files[0]));draft[side]=true;msg('Escudo preparado. Guarda para conservarlo en Firebase.')}catch(err){msg(err.message)}})}
 function collect(side){const c=which[side];return {name:safe(el(c.name).value),color:el(c.color).value,logo:logos[side]||''}}
+async function compactMatchLogo(source){
+ if(!/^data:image\//i.test(source)||source.length<=24000)return source;
+ const image=new Image();
+ image.src=source;
+ await image.decode();
+ const canvas=document.createElement('canvas');
+ for(const size of [160,120,96]){
+  const scale=Math.min(1,size/Math.max(image.naturalWidth,image.naturalHeight));
+  canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+  const output=canvas.toDataURL('image/webp',0.78);
+  if(output.length<=24000||size===96)return output.length<source.length?output:source;
+ }
+ return source;
+}
 async function saveTeams(){
  if(!currentUser){msg('Inicia sesión para aplicar los equipos.');return}
  const home=collect('home'),away=collect('away');
  if(!home.name||!away.name){msg('Ingresa los nombres de ambos equipos.');return}
  try{
-  await update(ref(db),{'teamIntroOverlay/homeName':home.name,'teamIntroOverlay/awayName':away.name,'teamIntroOverlay/homeLogo':home.logo,'teamIntroOverlay/awayLogo':away.logo,'marcador/homeLogo':home.logo,'marcador/awayLogo':away.logo,'marcador/homeColor':home.color,'marcador/awayColor':away.color});
+  const [homeLogo,awayLogo]=await Promise.all([compactMatchLogo(home.logo),compactMatchLogo(away.logo)]);
+  await update(ref(db),{'teamIntroOverlay/homeName':home.name,'teamIntroOverlay/awayName':away.name,'teamIntroOverlay/homeLogo':homeLogo,'teamIntroOverlay/awayLogo':awayLogo,'marcador/homeLogo':homeLogo,'marcador/awayLogo':awayLogo,'marcador/homeColor':home.color,'marcador/awayColor':away.color});
+  window.p76Log?.('info','Equipos','Escudos activos · '+Math.round((home.logo.length+away.logo.length)/1024)+' → '+Math.round((homeLogo.length+awayLogo.length)/1024)+' KiB aproximados');
   draft.home=false;draft.away=false;msg('Colores aplicados al partido · '+home.name+' '+home.color.toUpperCase()+' · '+away.name+' '+away.color.toUpperCase()+'. Usa Guardar en catálogo para reutilizarlos.');
  }catch(err){msg(err.code==='PERMISSION_DENIED'||err.code==='permission_denied'?'Firebase denegó guardar en el partido. Revisa las reglas de escritura.':'Error Firebase: '+err.message)}
 }
