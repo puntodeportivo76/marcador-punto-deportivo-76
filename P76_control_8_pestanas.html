@@ -1667,6 +1667,7 @@ async function registerCollectiveFoul(side,quick){
  foulDialog.showModal();
  const accepted=await new Promise(resolve=>foulDialog.addEventListener("close",()=>resolve(foulDialog.returnValue==="confirm"),{once:true}));
  if(!accepted||!authUser||!matchesAction(state,matchId,requestedPeriod))return false;
+ quick?.onSaving?.();
  const staff=staffFoul(picker.value);
  const captured={type:picker.value,penalty:penalty.value,profile,period:state.q, overtime:Number(state.overtimeNumber)||0,
   clockMs:mainClockMs(state),recordedAt:clockNow(),operator:authUser.uid};
@@ -2157,6 +2158,18 @@ const cfg={apiKey:'AIzaSyDWTIbXWPi7vfne3A3B8QE_oNOm1I_XBIM',authDomain:'p76---de
 const app=getApps()[0]||initializeApp(cfg),db=getDatabase(app),auth=getAuth(app),$=id=>document.getElementById(id);
 let user=null,side='home',category='U13',teamName='LOCAL',players=[],locked=false,matchId='',matchStarted=false,game={},savedStats={},synced={points:0,fouls:0};
 const slug=s=>encodeURIComponent(String(s).trim().toLowerCase().replace(/[.#$\[\]/]/g,'_'));
+const playerNameKey=value=>String(value??'').trim().normalize('NFD').replace(/\p{M}/gu,'').replace(/\s+/g,' ').toLowerCase();
+const playerNumberKey=value=>String(value??'').trim().replace(/^0+(?=\d)/,'');
+const testCatalogPlayer=player=>playerNameKey(player?.name)==='jugadora prueba registro';
+function uniqueRoster(players){
+ const ids=new Set(),names=new Set(),numbers=new Set();
+ return players.filter(player=>{
+  const name=playerNameKey(player?.name),number=playerNumberKey(player?.number);
+  if(!player?.id||!name||!number||testCatalogPlayer(player)||ids.has(player.id)||names.has(name)||numbers.has(number))return false;
+  ids.add(player.id);names.add(name);numbers.add(number);
+  return true;
+ });
+}
 const rosterCategoryKey=(category,gender)=>slug(gender==='masculino'?`${category} masculino`:category);
 const selectedGender=()=>$('p76Gender').value;
 let gender='femenino', rosterLoad=0, rosterReady=0, catalogOnly=false;
@@ -2213,7 +2226,7 @@ async function refresh(){
  if(catalogOnly){
   const catalog=await get(catalogRef());
   if(request!==rosterLoad)return;
-  players=Object.values(catalog.val()||{}).slice(0,12).map(player=>({...player}));
+  players=uniqueRoster(Object.values(catalog.val()||{})).slice(0,12).map(player=>({...player}));
   locked=true;rosterReady=request;savedStats={};
   status(`${teamName} · ${category} · ${players.length}/12 jugadoras · Catálogo permanente`);
   render();return;
@@ -2225,7 +2238,7 @@ async function refresh(){
  if(request!==rosterLoad)return;
  const roster=r.val();locked=matchStarted||!!roster?.locked;
  const matches=roster?.team===teamName&&roster.category===category&&(roster.gender||'femenino')===gender;
- players=matches&&Array.isArray(roster.players)?roster.players:(Object.values(c.val()||{}).slice(0,12).map(x=>({...x})));
+ players=uniqueRoster(matches&&Array.isArray(roster.players)?roster.players:Object.values(c.val()||{})).slice(0,12).map(player=>({...player}));
  rosterReady=request;
  savedStats=st.val()||{};synced=sy.val()||{points:0,fouls:0};
  status(`${teamName} · ${category} · ${gender==='masculino'?'Masculino':'Femenino'} · ${players.length}/12 jugadores · ${locked?'Nómina bloqueada':'Editable hasta iniciar el partido'}`);render();
@@ -2239,7 +2252,7 @@ $('p76SaveRoster').onclick=async()=>{
  if(!user||locked||catalogOnly||!rosterReady||rosterReady!==rosterLoad)return;
  const request=rosterLoad;
  const list=players.map(p=>({...p,name:p.name.trim(),number:p.number.trim()}));
- if(list.some(p=>!p.name||!p.number)||new Set(list.map(p=>p.number)).size!==list.length){alert('Completa nombres y números únicos.');return}
+ if(uniqueRoster(list).length!==list.length){status('Completa la nómina con nombres y dorsales únicos.');return}
  if(list.length>12){alert('Máximo 12 jugadores.');return}
  try{
  const liveMatch=await get(ref(db,'p76Jugadores/partidoActual'));
@@ -2247,6 +2260,18 @@ $('p76SaveRoster').onclick=async()=>{
  if(request!==rosterLoad)return;
  const current=await get(rosterRef());if(request!==rosterLoad)return;
  if(current.val()?.locked){await refresh();return}
+ const catalog=await get(catalogRef());if(request!==rosterLoad)return;
+ const saved=Object.values(catalog.val()||{}).filter(player=>!testCatalogPlayer(player));
+ for(const player of list){
+  const name=playerNameKey(player.name),number=playerNumberKey(player.number);
+  const existing=saved.find(item=>item.id!==player.id&&(playerNameKey(item.name)===name||playerNumberKey(item.number)===number));
+  if(!existing)continue;
+  if(playerNameKey(existing.name)!==name||playerNumberKey(existing.number)!==number||list.some(item=>item!==player&&item.id===existing.id)){
+   status('Revisa el catálogo: '+player.name+' (#'+player.number+') comparte nombre o dorsal con otra ficha.');
+   return;
+  }
+  player.id=existing.id;
+ }
  const updates={};list.forEach(p=>{updates[`p76Jugadores/catalogos/${clubKey()}/${catKey()}/${p.id}`]={id:p.id,name:p.name,number:p.number,club:teamName,category,gender}});
  updates[`p76Jugadores/nominas/${matchId}/${side}`]={team:teamName,category,gender,players:list,locked:false};await update(ref(db),updates);status('Nómina y catálogo guardados en Firebase.');await refresh();await v5LoadPlayers().catch(console.warn);
  }catch(e){status('Error al guardar: '+e.message)}
@@ -2311,13 +2336,7 @@ function preparationError(homeTeam,awayTeam,timing,homeCount,awayCount){
  return '';
 }
 function eligiblePlayers(players){
- const seen=new Set();
- return players.filter(player=>{
-  if(!player?.id||!String(player.name??'').trim()||player.number==null||!String(player.number).trim()
-   ||player.enabled===false||player.eligible===false||player.disabled===true||seen.has(player.id))return false;
-  seen.add(player.id);
-  return true;
- }).slice(0,12);
+ return uniqueRoster(players.filter(player=>player&&player.enabled!==false&&player.eligible!==false&&player.disabled!==true)).slice(0,12);
 }
 const p76TestRosterSizes={'TALENTO HUMANO':12,'TEJONES PEÑAFLOR':12};
 const p76TestHost=location.hostname==='p76---desarrollo--tiempos-prueba-stmtq50b.web.app';
@@ -5141,7 +5160,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  }
  async function saveAndOne(request){
   if(saving)return false;
-  saving=true;refreshQuick(activeRegistration());
+  saving=true;quickStatus.textContent='Guardando jugada…';refreshQuick(activeRegistration());
   try{
    const saved=await window.p76AndOne(request);
    quickStatus.textContent=saved?'Jugada actualizada.':'La jugada no se pudo actualizar. Revisa el estado del partido.';
@@ -5338,7 +5357,9 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   if(!button||saving||!quickPlayer||!operator||!activeRegistration())return;
   const id=current.id,period=window.p76Timing.periodKey(live),key=crypto.randomUUID(),at=window.p76MainClock.now();
   const input={kind:button.dataset.kind,side:quickSide,playerId:quickPlayer,operator};
-  saving=true;quickStatus.textContent='Guardando…';refreshQuick(true);
+  const isFoul=['personal','technical','unsportsmanlike','disqualifying'].includes(input.kind);
+  saving=true;quickStatus.textContent=isFoul?'Confirma la sanción para guardar la falta.':'Enviando '+actionLabels[input.kind]+'…';
+  refreshQuick(true);
   try{
    const person=Object.values(roster[input.side]?.players||{}).find(player=>player.id===quickPlayer);
    if(!person)return;
@@ -5349,7 +5370,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
     return;
    }
    if(['personal','technical','unsportsmanlike','disqualifying'].includes(input.kind)){
-    const saved=await window.p76QuickFoul(input.side,quickInput);
+    const saved=await window.p76QuickFoul(input.side,{...quickInput,onSaving:()=>{quickStatus.textContent='Guardando falta…'} });
     quickStatus.textContent=saved?'Falta guardada.':'La falta no se guardó.';
     return;
    }
@@ -5483,7 +5504,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   const wasOpen=panel.classList.contains('active');
   for(const element of tabs.querySelectorAll('button'))element.classList.toggle('active',element===button);
   for(const element of tabs.parentElement.querySelectorAll('.p76-tabpanel'))element.classList.toggle('active',element===panel);
-  if(!wasOpen||!stops.length)start();
+  if(!stops.length)start();else if(!wasOpen)choices();
  });
  const observeTabs=new MutationObserver(()=>{
   if(registerOpen()||panel.classList.contains('active')){
