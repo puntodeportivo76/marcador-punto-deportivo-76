@@ -1733,6 +1733,7 @@ async function registerCollectiveFoul(side,quick){
    if(root===null)return null;
    const game=root?.marcador,players=root?.p76Jugadores;
    const period=periodKey({q:captured.period,overtimeNumber:captured.overtime});
+   if(players?.estadisticas?.[matchId]?.[side]?.__team?.scoreEvents?.[eventId])return true;
    if(!matchesAction(game,matchId,period)||players?.partidoActual?.id!==matchId||game.breakActive||game.p76PeriodClosed||game.p76AndOnePending)return;
    if(staff){
     const all=players.estadisticas??={};
@@ -5355,7 +5356,24 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  };
  let saving=false;
  const pointQueue=[];
+ const pendingPrefix='pd76-puntos:';
  let processingPoints=false;
+ const pointKey=job=>pendingPrefix+job.player.context.operator+':'+job.player.context.id+':'+job.eventId;
+ function restorePoints(){
+  const operator=getAuth(getApp()).currentUser?.uid;
+  if(!operator||!current?.started||processingPoints)return;
+  const prefix=pendingPrefix+operator+':'+current.id+':';
+  try{
+   const known=new Set(pointQueue.map(job=>job.eventId));
+   for(const key of Object.keys(localStorage)){
+    if(!key.startsWith(prefix))continue;
+    const job=JSON.parse(localStorage.getItem(key)||'null');
+    if(!job||pointKey(job)!==key||known.has(job.eventId))continue;
+    pointQueue.push(job);known.add(job.eventId);
+   }
+   pointQueue.sort((a,b)=>a.player.context.at-b.player.context.at);
+  }catch{quickStatus.textContent='No se pudo leer el registro local.'}
+ }
  const isPoints=kind=>['1','2','3'].includes(kind);
  addEventListener('beforeunload',event=>{
   if(pointQueue.length){event.preventDefault();event.returnValue=''}
@@ -5369,6 +5387,11 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  let quickSide='home',quickMatchId;
  const numbers=quick.querySelector('[aria-label="Dorsales"]'),actions=quick.querySelector('[aria-label="Acciones rápidas"]');
  const quickStatus=quick.querySelector('.p76-register-status');
+ const retryPoints=document.createElement('button');
+ retryPoints.type='button';retryPoints.className='p76-extra-btn';retryPoints.hidden=true;
+ retryPoints.textContent='Sincronizar jugadas pendientes';
+ quickStatus.before(retryPoints);
+ retryPoints.onclick=()=>{restorePoints();void drainPoints()};
  const registerState=document.createElement('p');
  registerState.className='p76-register-status';
  registerState.setAttribute('role','status');
@@ -5552,6 +5575,9 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   if(foulAlerts.textContent!==foulMessage)foulAlerts.textContent=foulMessage;
   const excluded=Number(stats[side]?.[quickPlayer]?.fouls)>=5;
   const pending=live.p76AndOnePending;
+  const pendingCount=pointQueue.filter(job=>job.player.context.id===current.id).length;
+  retryPoints.hidden=!pendingCount||processingPoints;
+  retryPoints.textContent='Sincronizar jugadas pendientes ('+pendingCount+')';
   const stateMsg=saving?'':pending?'Resuelve el tiro libre pendiente para volver a registrar jugadas.':
    live.p76PeriodClosed?'Período cerrado. Continúa desde Partido.':
    live.breakActive?'Descanso en curso. Registro se habilita al terminar.':
@@ -5620,23 +5646,30 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  }
  quickActions();
  async function drainPoints(){
-  if(processingPoints)return;
+  if(processingPoints||!current?.started)return;
+  const batchMatch=current.id;
   processingPoints=true;
   const failed=[];
   try{
-   while(pointQueue.length){
+   while(pointQueue.some(job=>job.player.context.id===batchMatch)){
     await new Promise(resolve=>setTimeout(resolve,100));
-    const batch=pointQueue.slice(0,10),started=performance.now();
+    const batch=pointQueue.filter(job=>job.player.context.id===batchMatch).slice(0,10),started=performance.now();
     const saved=await window.p76QueuedBaskets(batch).catch(()=>[]);
     const seconds=((performance.now()-started)/1000).toFixed(2);
     const confirmed=saved.filter(Boolean).length;
     window.p76Log?.(confirmed===batch.length?'info':'error','Firebase',
      'Puntos: '+confirmed+'/'+batch.length+' confirmados en '+seconds+' s');
-    batch.forEach((job,index)=>{if(!saved[index])failed.push('+'+job.points+' #'+job.player.dorsal)});
-    pointQueue.splice(0,batch.length);
+    batch.forEach((job,index)=>{
+     if(!saved[index]){failed.push('+'+job.points+' #'+job.player.dorsal);return}
+     try{localStorage.removeItem(pointKey(job))}
+     catch{window.p76Log?.('warn','Registro','No se pudo limpiar una anotación local ya confirmada')}
+     const indexInQueue=pointQueue.indexOf(job);
+     if(indexInQueue>=0)pointQueue.splice(indexInQueue,1);
+    });
     quickStatus.textContent=(pointQueue.length?pointQueue.length+' anotaciones por confirmar.':'')+
      (failed.length?' No guardadas: '+failed.join(', ')+'. Revisa Crónica.':pointQueue.length?'':'Anotaciones confirmadas · '+seconds+' s');
     refreshQuick(activeRegistration());
+    if(failed.length)break;
    }
   }finally{processingPoints=false;refreshQuick(activeRegistration())}
  }
@@ -5650,7 +5683,10 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   if(!person)return;
   const quickInput={playerId:input.playerId,dorsal:String(person.number??''),name:person.name,type:input.kind};
   if(isPoints(input.kind)){
-   pointQueue.push({eventId:key,side:input.side,points:Number(input.kind),player:{...quickInput,context:{id,period,operator,at}}});
+   const job={eventId:key,side:input.side,points:Number(input.kind),player:{...quickInput,context:{id,period,operator,at}}};
+   try{localStorage.setItem(pointKey(job),JSON.stringify(job))}
+   catch{quickStatus.textContent='No se pudo guardar en este dispositivo. La anotación no fue enviada.';return}
+   pointQueue.push(job);
    quickStatus.textContent=pointQueue.length+' anotaciones por confirmar.';
    void drainPoints();
    refreshQuick(true);
@@ -5762,8 +5798,9 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  function choices(){
   syncTransactionCache();
   const next=current?.started?current.id:'';
-  if(selectedMatch===next){render();return}
+  if(selectedMatch===next){restorePoints();render();return}
   selectedMatch=next;
+  restorePoints();
   teamPicker.value=kindPicker.value=periodPicker.value='';
   selectMatch();
  }
