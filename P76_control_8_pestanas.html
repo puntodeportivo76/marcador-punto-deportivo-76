@@ -5191,8 +5191,14 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  quick.querySelector('section').before(registerState,quickStatus);
  function sendStatus(status,label){
   status.textContent=label;
-  const timer=setTimeout(()=>{status.textContent='Firebase aún no confirma. Espera antes de repetir la jugada.'},2500);
-  return ()=>clearTimeout(timer);
+  const startedAt=performance.now();
+  const timer=setTimeout(()=>{status.textContent='Esperando confirmación de Firebase…'},2000);
+  return ()=>{
+   clearTimeout(timer);
+   const seconds=(performance.now()-startedAt)/1000;
+   if(status.textContent&&status.textContent!==label&&status.textContent!=='Esperando confirmación de Firebase…')
+    status.textContent+=' · '+seconds.toLocaleString('es-CL',{minimumFractionDigits:1,maximumFractionDigits:1})+' s';
+  };
  }
  const undo=document.createElement('button');
  undo.type='button';undo.id='p76RegisterUndo';undo.className='p76-extra-btn';undo.textContent='Deshacer';
@@ -5207,7 +5213,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  const free=document.createElement('div');
  free.className='p76-and-one-free';free.hidden=true;
  free.innerHTML='<strong></strong> <button type="button" class="p76-extra-btn" data-result="made">Convertido +1</button> <button type="button" class="p76-extra-btn" data-result="missed">Fallado</button>';
- registerState.before(free);
+ numbers.after(free);
  const playDialog=document.createElement('dialog');
  playDialog.className='p76-and-one-dialog';
  playDialog.innerHTML='<form><h2>Canasta + falta</h2><p></p><label>Canasta <select name="points"><option value="2">Doble +2</option><option value="3">Triple +3</option></select></label><label>Defensora rival <select name="defender" required></select></label><div><button type="button">Cancelar</button> <button type="submit">Registrar canasta y falta</button></div><p role="status"></p></form>';
@@ -5518,7 +5524,12 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   find('List').replaceChildren(...rows);
   find('Status').textContent=rows.length?'':match?'Sin eventos para esta selección.':'Sin partido en curso.';
  }
- let stopStats;
+ let stopStats,stopTransactionCache;
+ function syncTransactionCache(){
+  if(current?.started&&(registerOpen()||panel.classList.contains('active'))){
+   if(!stopTransactionCache)stopTransactionCache=onValue(ref(db),()=>{},()=>{});
+  }else if(stopTransactionCache){stopTransactionCache();stopTransactionCache=null}
+ }
  function selectMatch(){
   const id=selectedMatch,token=++selection;
   stopStats?.();stopStats=null;stats={};roster={};
@@ -5533,6 +5544,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   render();
  }
  function choices(){
+  syncTransactionCache();
   const next=current?.started?current.id:'';
   if(selectedMatch===next){render();return}
   selectedMatch=next;
@@ -5543,6 +5555,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   session++;selection++;stopStats?.();stopStats=null;
   for(const unsubscribe of stops)unsubscribe();
   stops=[];selectedMatch='';current=null;lastFile=null;live={};
+  syncTransactionCache();
  }
  function start(){
   const token=++session;
@@ -5700,8 +5713,11 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
 .p76-and-one-dialog label{display:grid;gap:3px;margin:8px 0}
 .p76-and-one-dialog button,.p76-and-one-dialog select{min-height:40px}
 #p76QuickPlays .p76-and-one-free[hidden]{display:none}
-#p76QuickPlays .p76-and-one-free{align-items:center;padding:3px 4px;border:1px solid #ffad47;border-radius:6px;margin:3px 0;font-size:11px}
-#p76QuickPlays .p76-and-one-free button{min-height:30px;padding:3px 6px;font-size:11px}
+#p76QuickPlays .p76-and-one-free{display:flex;flex-wrap:wrap;gap:3px;align-items:center;padding:3px 4px;border:1px solid #ffad47;border-radius:6px;margin:3px 0;font-size:11px}
+#p76QuickPlays .p76-and-one-free strong{flex:1 0 100%}
+#p76QuickPlays .p76-and-one-free button{flex:1;min-height:30px;padding:3px 6px;font-size:11px}
+#p76QuickPlays .p76-and-one-free [data-result="made"]:enabled{background:#087627}
+#p76QuickPlays .p76-and-one-free [data-result="missed"]:enabled{background:#b71724}
 </style>
 <style id="p76-compact-register">
 #p76QuickPlays{padding:3px}
