@@ -5185,6 +5185,15 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  let quickSide='home',quickMatchId;
  const numbers=quick.querySelector('[aria-label="Dorsales"]'),actions=quick.querySelector('[aria-label="Acciones rápidas"]');
  const quickStatus=quick.querySelector('.p76-register-status');
+ const registerState=document.createElement('p');
+ registerState.className='p76-register-status';
+ registerState.setAttribute('role','status');
+ quickStatus.before(registerState);
+ function sendStatus(status,label){
+  status.textContent=label;
+  const timer=setTimeout(()=>{status.textContent='Firebase aún no confirma. Espera antes de repetir la jugada.'},2500);
+  return ()=>clearTimeout(timer);
+ }
  const undo=document.createElement('button');
  undo.type='button';undo.id='p76RegisterUndo';undo.className='p76-extra-btn';undo.textContent='Deshacer';
  const clock=quick.querySelector('#p76RegisterClock');
@@ -5201,7 +5210,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  quickStatus.before(free);
  const playDialog=document.createElement('dialog');
  playDialog.className='p76-and-one-dialog';
- playDialog.innerHTML='<form><h2>Canasta + falta</h2><p></p><label>Canasta <select name="points"><option value="2">Doble +2</option><option value="3">Triple +3</option></select></label><label>Defensora rival <select name="defender" required></select></label><div><button type="button">Cancelar</button> <button type="submit">Registrar canasta y falta</button></div></form>';
+ playDialog.innerHTML='<form><h2>Canasta + falta</h2><p></p><label>Canasta <select name="points"><option value="2">Doble +2</option><option value="3">Triple +3</option></select></label><label>Defensora rival <select name="defender" required></select></label><div><button type="button">Cancelar</button> <button type="submit">Registrar canasta y falta</button></div><p role="status"></p></form>';
  document.getElementById('remotePanel').append(playDialog);
  const playForm=playDialog.querySelector('form');
  playForm.querySelector('[type=button]').onclick=()=>playDialog.close();
@@ -5209,15 +5218,18 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  function andOneRequest(entry,command){
   return {...entry,command,match:current.id,period:window.p76Timing.periodKey(live)};
  }
- async function saveAndOne(request){
+ async function saveAndOne(request,status=quickStatus){
   if(saving)return false;
-  saving=true;quickStatus.textContent='Guardando jugada…';refreshQuick(activeRegistration());
+  saving=true;
+  const stopStatus=sendStatus(status,'Guardando jugada…');
+  refreshQuick(activeRegistration());
   try{
    const saved=await window.p76AndOne(request);
-   quickStatus.textContent=saved?'Jugada actualizada.':'La jugada no se pudo actualizar. Revisa el estado del partido.';
+   status.textContent=saved?'Jugada actualizada.':'Firebase no confirmó la jugada. Revisa el período, el tiempo fuera o las faltas de la defensora.';
+   if(saved)quickStatus.textContent='Jugada actualizada.';
    return saved;
-  }catch{quickStatus.textContent='No se pudo guardar la jugada.';return false}
-  finally{saving=false;refreshQuick(activeRegistration())}
+  }catch{status.textContent='Error al guardar. Revisa la conexión y vuelve a intentar.';return false}
+  finally{stopStatus();saving=false;refreshQuick(activeRegistration())}
  }
  andOne.onclick=()=>{
   if(andOne.disabled)return;
@@ -5226,6 +5238,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   if(!shooter)return;
   playRequest=andOneRequest({id:crypto.randomUUID(),side,shooter:shooter.id},'create');
   playForm.querySelector('p').textContent=(current[side+'Team']||'')+' · #'+shooter.number+' · '+shooter.name;
+  playForm.querySelector('[role=status]').textContent='';
   playForm.elements.points.value='2';
   playForm.elements.defender.replaceChildren(new Option('Seleccionar defensora',''),...Object.values(roster[rival]?.players||{}).filter(person=>!(Number(stats[rival]?.[person.id]?.fouls)>=5)).map(person=>new Option('#'+person.number+' · '+person.name,person.id)));
   playDialog.showModal();
@@ -5235,7 +5248,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   const request={...playRequest,points:Number(playForm.elements.points.value),defender:playForm.elements.defender.value};
   const submit=playForm.querySelector('[type=submit]');
   submit.disabled=true;
-  try{if(await saveAndOne(request))playDialog.close()}
+  try{if(await saveAndOne(request,playForm.querySelector('[role=status]')))playDialog.close()}
   finally{submit.disabled=false}
  };
  free.onclick=event=>{
@@ -5327,6 +5340,10 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   const color=teamColor(live[side+'Color'],'#ffffff');
   numbers.style.setProperty('--p76-jersey',color);
   numbers.style.setProperty('--p76-jersey-ink',dorsalInk(color));
+  const stateMsg=live.p76PeriodClosed?'Período cerrado. Abre el siguiente período para registrar.':
+   live.breakActive?'Descanso en curso. Registro se habilita al terminar.':
+   window.p76MainClock.remaining(live)===0?'Reloj en 00:00. Revisa las jugadas pendientes antes de cerrar el período.':'';
+  if(registerState.textContent!==stateMsg)registerState.textContent=stateMsg;
   const selected=Object.values(roster[side]?.players||{}).find(player=>player.id===quickPlayer);
   quick.querySelector('#p76SelectedPlayer').textContent=selected?['#'+selected.number,selected.name].join(' · '):'Selecciona un dorsal';
   const notices=[];
@@ -5409,7 +5426,10 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   const id=current.id,period=window.p76Timing.periodKey(live),key=crypto.randomUUID(),at=window.p76MainClock.now();
   const input={kind:button.dataset.kind,side:quickSide,playerId:quickPlayer,operator};
   const isFoul=['personal','technical','unsportsmanlike','disqualifying'].includes(input.kind);
-  saving=true;quickStatus.textContent=isFoul?'Confirma la sanción para guardar la falta.':'Enviando '+actionLabels[input.kind]+'…';
+  saving=true;
+  let stopStatus=()=>{};
+  if(isFoul)quickStatus.textContent='Confirma la sanción para guardar la falta.';
+  else stopStatus=sendStatus(quickStatus,'Enviando '+actionLabels[input.kind]+'…');
   refreshQuick(true);
   try{
    const person=Object.values(roster[input.side]?.players||{}).find(player=>player.id===quickPlayer);
@@ -5421,7 +5441,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
     return;
    }
    if(['personal','technical','unsportsmanlike','disqualifying'].includes(input.kind)){
-    const saved=await window.p76QuickFoul(input.side,{...quickInput,onSaving:()=>{quickStatus.textContent='Guardando falta…'} });
+    const saved=await window.p76QuickFoul(input.side,{...quickInput,onSaving:()=>{stopStatus=sendStatus(quickStatus,'Guardando falta…')} });
     quickStatus.textContent=saved?'Falta guardada.':'La falta no se guardó.';
     return;
    }
@@ -5432,7 +5452,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
    },{applyLocally:false});
    quickStatus.textContent=result.committed&&result.snapshot.child('p76Jugadores/estadisticas/'+id+'/'+input.side+'/__team/playEvents/'+key).exists()?'Jugada guardada.':'La jugada no se guardó. Revisa el estado del partido.';
   }catch{quickStatus.textContent='No se pudo guardar la jugada.'}
-  finally{saving=false;refreshQuick(activeRegistration())}
+  finally{stopStatus();saving=false;refreshQuick(activeRegistration())}
  };
  form.onsubmit=async event=>{
   event.preventDefault();
@@ -5444,6 +5464,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   const at=window.p76MainClock.now();
   const submit=form.querySelector('[type=submit]'),status=form.querySelector('[role=status]');
   submit.disabled=true;
+  const stopStatus=sendStatus(status,'Guardando jugada…');
   try{
    const result=await runTransaction(ref(db),root=>{
     if(root===null)return null;
@@ -5453,7 +5474,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
    if(result.committed&&result.snapshot.child('p76Jugadores/estadisticas/'+id+'/'+input.side+'/__team/playEvents/'+key).exists())dialog.close();
    else status.textContent='No se guardó. Revisa el estado del período y las jugadoras. Para un cambio, pausa el reloj.';
   }catch{status.textContent='No se pudo guardar la jugada.'}
-  finally{saving=false;submit.disabled=false}
+  finally{stopStatus();saving=false;submit.disabled=false;refreshQuick(activeRegistration())}
  };
  const download=find('Download');
  download.onclick=()=>{
