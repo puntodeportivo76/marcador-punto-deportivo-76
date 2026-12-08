@@ -1910,6 +1910,51 @@ async function recordQueuedBaskets(queue){
  return queue.map((_,index)=>saved[index]===true);
 }
 window.p76QueuedBaskets=recordQueuedBaskets;
+function installScoreLatencyProbe(){
+ const diagnostics=document.getElementById('p76Diagnostics');
+ if(!diagnostics)return;
+ const button=document.createElement('button'),status=document.createElement('p');
+ button.type='button';button.className='p76-extra-btn';button.textContent='Medir Firebase: raíz y marcador';
+ status.setAttribute('role','status');
+ diagnostics.append(button,status);
+ button.onclick=async()=>{
+  if(!authUser){status.textContent='Inicia sesión para medir.';return}
+  button.disabled=true;
+  const operator=authUser.uid;
+  const results=[];
+  try{
+   for(const [path,label] of [['marcador','Marcador'],['','Raíz'],['','Raíz'],['marcador','Marcador']]){
+    if(authUser?.uid!==operator)break;
+    status.textContent='Midiendo '+label+' ('+(results.length+1)+'/4)…';
+    const target=path?ref(db,path):ref(db);
+    const started=performance.now();
+    let attempts=0,bytes=0;
+    try{
+     const result=await runTransaction(target,value=>{
+      attempts++;
+      return value===null?null:value;
+     },{applyLocally:false});
+     const seconds=((performance.now()-started)/1000).toFixed(2);
+     if(result.committed&&result.snapshot.exists()){
+      bytes=new TextEncoder().encode(JSON.stringify(result.snapshot.val())).length;
+      const detail=label+' '+seconds+' s · '+Math.round(bytes/1024)+' KiB · '+attempts+' ejecuciones';
+      results.push(detail);
+      window.p76Log?.('info','Medición Firebase',detail);
+     }else{
+      results.push(label+': sin confirmación');
+      window.p76Log?.('warn','Medición Firebase',label+': sin confirmación');
+     }
+    }catch{
+     results.push(label+': error de lectura o escritura');
+     window.p76Log?.('warn','Medición Firebase',label+': error de lectura o escritura');
+    }
+   }
+   status.textContent=results.join(' / ');
+  }finally{button.disabled=false}
+ };
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installScoreLatencyProbe,{once:true});
+else installScoreLatencyProbe();
 
 function historyEntries(stats){
  const entries=[];
