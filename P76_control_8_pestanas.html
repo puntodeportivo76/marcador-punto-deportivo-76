@@ -34,7 +34,7 @@ if(new URLSearchParams(location.search).get('view')!=='scoreboard'){
   if(!logout)return;
   const details=document.createElement('details');
   details.id='p76Diagnostics';
-  details.innerHTML='<summary>Diagnóstico del control remoto</summary><div class="p76-diagnostics-toolbar"><label>Nivel <select><option value="">Todos</option></select></label><button type="button">Descargar JSON</button></div><pre aria-label="Registro de diagnóstico"></pre>';
+  details.innerHTML='<summary>Diagnóstico del control remoto</summary><div class="p76-diagnostics-toolbar"><label>Nivel <select><option value="">Todos</option></select></label><button type="button" id="p76DiagnosticsExport">Descargar JSON</button></div><button type="button" id="p76FirebaseProbe" class="p76-extra-btn">Medir Firebase: raíz y marcador</button><p id="p76FirebaseProbeStatus" role="status"></p><pre aria-label="Registro de diagnóstico"></pre>';
   logout.closest('.p76-tabpanel')?.append(details);
   const select=details.querySelector('select'), output=details.querySelector('pre');
   const names={debug:'Depuración',info:'Información',warn:'Advertencias',error:'Errores'};
@@ -45,7 +45,7 @@ if(new URLSearchParams(location.search).get('view')!=='scoreboard'){
     .map(entry=>[new Date(entry.at).toLocaleTimeString('es-CL'),names[entry.level],entry.source,entry.message].join(' · ')).join('\n')||'Sin eventos para este nivel.';
   };
   details.ontoggle=select.onchange=refresh;
-  details.querySelector('button').onclick=()=>{
+  details.querySelector('#p76DiagnosticsExport').onclick=()=>{
    const url=URL.createObjectURL(new Blob([JSON.stringify(entries,null,2)],{type:'application/json'}));
    const link=document.createElement('a');link.href=url;link.download='PD76_diagnostico.json';link.click();
    setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -1910,14 +1910,10 @@ async function recordQueuedBaskets(queue){
  return queue.map((_,index)=>saved[index]===true);
 }
 window.p76QueuedBaskets=recordQueuedBaskets;
-function installScoreLatencyProbe(){
- const diagnostics=document.getElementById('p76Diagnostics');
- if(!diagnostics)return;
- const button=document.createElement('button'),status=document.createElement('p');
- button.type='button';button.className='p76-extra-btn';button.textContent='Medir Firebase: raíz y marcador';
- status.setAttribute('role','status');
- diagnostics.append(button,status);
- button.onclick=async()=>{
+document.addEventListener('click',async event=>{
+  const button=event.target.closest?.('#p76FirebaseProbe');
+  if(!button||button.disabled)return;
+  const status=document.getElementById('p76FirebaseProbeStatus');
   if(!authUser){status.textContent='Inicia sesión para medir.';return}
   button.disabled=true;
   const operator=authUser.uid;
@@ -1951,10 +1947,7 @@ function installScoreLatencyProbe(){
    }
    status.textContent=results.join(' / ');
   }finally{button.disabled=false}
- };
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installScoreLatencyProbe,{once:true});
-else installScoreLatencyProbe();
+});
 
 function historyEntries(stats){
  const entries=[];
