@@ -1839,12 +1839,15 @@ function playerPoints(stat={}){
 async function recordBasket(side,points,quick){
  if(!authUser||!state.p76PeriodMatchId)return;
  const matchId=state.p76PeriodMatchId,period=periodKey(state),recordedAt=clockNow(),operator=authUser.uid;
+ if(quick?.context&&(quick.context.id!==matchId||quick.context.period!==period||quick.context.operator!==operator))return false;
  const picker=$(side==="home"?"v5HomePlayer":"v5AwayPlayer");
  const playerId=quick?.playerId??(picker?.dataset.match===matchId?picker.value:"");
  const eventId=push(ref(db,"p76Jugadores")).key;
  const key=side+"Score",statKey={1:"ft",2:"two",3:"three"}[points];
+ let executions=0;
  try{
   const result=await runTransaction(ref(db),root=>{
+   executions++;
    if(root===null)return null;
    const game=root.marcador,players=root.p76Jugadores;
    if(!matchesAction(game,matchId,period)||players?.partidoActual?.id!==matchId
@@ -1876,6 +1879,7 @@ async function recordBasket(side,points,quick){
    if(quick)window.p76SetLastPlay(game,{id:eventId,kind:'score',side,dorsal:quick.dorsal,label:{1:'Tiro libre',2:'Doble',3:'Triple'}[points]},recordedAt);
    return root;
   },{applyLocally:false});
+  if(quick)window.p76Log?.('debug','Firebase','Puntos · ejecuciones de la transacción: '+executions);
   if(!result.committed||!result.snapshot.exists())window.p76FoulFeedback("No se registró el puntaje. Revisa el período y la jugadora.",true);
    return result.committed&&result.snapshot.exists();
  }catch(error){
@@ -5232,6 +5236,12 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   dialog.showModal();
  };
  let saving=false;
+ const pointQueue=[];
+ let processingPoints=false;
+ const isPoints=kind=>['1','2','3'].includes(kind);
+ addEventListener('beforeunload',event=>{
+  if(pointQueue.length){event.preventDefault();event.returnValue=''}
+ });
  const quick=document.createElement('div');
  quick.id='p76QuickPlays';
  quick.innerHTML='<header class="p76-register-scoreboard"><button type="button" class="p76-register-team" data-register-side="home" aria-pressed="true"><span class="p76-register-name" id="p76RegisterHomeName">Local</span><span class="p76-register-fouls" id="p76RegisterHomeFouls" role="img" aria-label="0 faltas de equipo"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></span><strong class="p76-register-score" id="p76RegisterHomeScore">0</strong></button><div class="p76-register-game-time"><b id="p76RegisterPeriod">1T</b><span id="p76RegisterClock">10:00</span></div><button type="button" class="p76-register-team" data-register-side="away" aria-pressed="false"><strong class="p76-register-score" id="p76RegisterAwayScore">0</strong><span class="p76-register-fouls" id="p76RegisterAwayFouls" role="img" aria-label="0 faltas de equipo"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></span><span class="p76-register-name" id="p76RegisterAwayName">Visita</span></button></header><section><div class="p76-roster-register"><strong id="p76SelectedPlayer">Selecciona un dorsal</strong><div aria-label="Dorsales"></div></div><div aria-label="Acciones rápidas"></div></section><p class="p76-register-status" role="status"></p>';
@@ -5336,7 +5346,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  const add=find('Add');
  undo.onclick=async()=>{
   const last=live.p76LastPlay;
-  if(saving||!last||last.voided)return;
+  if(saving||processingPoints||!last||last.voided)return;
   if(last.kind==='andOne'){
    undoRequest=andOneRequest(last,'undoAll');
    undoDialog.querySelector('[data-command="undoFree"]').disabled=!!live.p76AndOnePending;
@@ -5430,12 +5440,14 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
    excluded?'La jugadora seleccionada está excluida. Selecciona otro dorsal.':
    !quickPlayer?'':window.p76MainClock.remaining(live)===0?'Reloj en 00:00. Revisa las jugadas pendientes antes de cerrar el período.':'';
   if(registerState.textContent!==stateMsg)registerState.textContent=stateMsg;
-  for(const button of actions.querySelectorAll('[data-kind]'))button.disabled=excluded||!quickPlayer||saving||live.breakActive||live.p76PeriodClosed||!!pending;
-  andOne.disabled=excluded||!quickPlayer||saving||!!pending||live.breakActive||live.p76PeriodClosed||!!live.shotClockPendingAt;
+  for(const button of actions.querySelectorAll('[data-kind]'))
+   button.disabled=excluded||!quickPlayer||saving||live.breakActive||live.p76PeriodClosed||!!pending||
+    (isPoints(button.dataset.kind)?pointQueue.length>=20:processingPoints);
+  andOne.disabled=excluded||!quickPlayer||saving||processingPoints||!!pending||live.breakActive||live.p76PeriodClosed||!!live.shotClockPendingAt;
   free.hidden=!pending;
   if(pending)free.querySelector('strong').textContent=(current[pending.side+'Team']||'')+' · #'+pending.dorsal+' · 1 tiro libre pendiente';
   for(const button of free.querySelectorAll('button'))button.disabled=saving;
-  if(last?.kind==='andOne'&&live.p76PeriodClosed)undo.disabled=true;
+  if(processingPoints||last?.kind==='andOne'&&live.p76PeriodClosed)undo.disabled=true;
  }
  for(const button of teamButtons)button.onclick=()=>{
   const side=button.dataset.registerSide;
@@ -5489,12 +5501,42 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   refreshQuick(activeRegistration());
  }
  quickActions();
+ async function drainPoints(){
+  if(processingPoints)return;
+  processingPoints=true;
+  const failed=[];
+  try{
+   while(pointQueue.length){
+    const job=pointQueue[0],started=performance.now();
+    let saved=false;
+    try{saved=await window.p76QuickBasket(job.side,job.points,job.player)}catch{}
+    const seconds=((performance.now()-started)/1000).toFixed(2);
+    window.p76Log?.(saved?'info':'error','Firebase','Puntos '+job.points+' '+(saved?'confirmados':'sin confirmar')+' · '+seconds+' s');
+    if(!saved)failed.push('+'+job.points+' #'+job.player.dorsal);
+    pointQueue.shift();
+    quickStatus.textContent=(pointQueue.length?pointQueue.length+' anotaciones por confirmar.':'')+
+     (failed.length?' No guardadas: '+failed.join(', ')+'. Revisa Crónica.':pointQueue.length?'':'Anotaciones confirmadas · '+seconds+' s');
+    refreshQuick(activeRegistration());
+   }
+  }finally{processingPoints=false;refreshQuick(activeRegistration())}
+ }
  actions.onclick=async event=>{
   const button=event.target.closest('button[data-kind]');
   const operator=getAuth(getApp()).currentUser?.uid;
-  if(!button||saving||!quickPlayer||!operator||!activeRegistration())return;
+  if(!button||button.disabled||saving||!quickPlayer||!operator||!activeRegistration())return;
   const id=current.id,period=window.p76Timing.periodKey(live),key=crypto.randomUUID(),at=window.p76MainClock.now();
   const input={kind:button.dataset.kind,side:quickSide,playerId:quickPlayer,operator};
+  const person=Object.values(roster[input.side]?.players||{}).find(player=>player.id===input.playerId);
+  if(!person)return;
+  const quickInput={playerId:input.playerId,dorsal:String(person.number??''),name:person.name,type:input.kind};
+  if(isPoints(input.kind)){
+   pointQueue.push({side:input.side,points:Number(input.kind),player:{...quickInput,context:{id,period,operator}}});
+   quickStatus.textContent=pointQueue.length+' anotaciones por confirmar.';
+   void drainPoints();
+   refreshQuick(true);
+   return;
+  }
+  if(processingPoints)return;
   const isFoul=['personal','technical','unsportsmanlike','disqualifying'].includes(input.kind);
   saving=true;
   let stopStatus=()=>{};
@@ -5502,14 +5544,6 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   else stopStatus=sendStatus(quickStatus,'Enviando '+actionLabels[input.kind]+'…');
   refreshQuick(true);
   try{
-   const person=Object.values(roster[input.side]?.players||{}).find(player=>player.id===quickPlayer);
-   if(!person)return;
-   const quickInput={playerId:quickPlayer,dorsal:String(person.number??''),name:person.name,type:input.kind};
-   if(['1','2','3'].includes(input.kind)){
-    const saved=await window.p76QuickBasket(input.side,Number(input.kind),quickInput);
-    quickStatus.textContent=saved?'Anotación guardada.':'La anotación no se guardó.';
-    return;
-   }
    if(['personal','technical','unsportsmanlike','disqualifying'].includes(input.kind)){
     const saved=await window.p76QuickFoul(input.side,{...quickInput,onSaving:()=>{stopStatus=sendStatus(quickStatus,'Guardando falta…')} });
     quickStatus.textContent=saved?'Falta guardada.':'La falta no se guardó.';
@@ -5527,7 +5561,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  form.onsubmit=async event=>{
   event.preventDefault();
   const operator=getAuth(getApp()).currentUser?.uid;
-  if(saving||!entry||!operator)return;
+  if(saving||processingPoints||!entry||!operator)return;
   saving=true;
   const {id,period,key}=entry,input=Object.fromEntries(new FormData(form));
   input.operator=operator;input.note=input.note.trim();
