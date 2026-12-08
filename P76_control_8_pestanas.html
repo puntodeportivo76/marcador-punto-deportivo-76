@@ -1836,35 +1836,25 @@ function basketPatch(game,side,points,now){
 function playerPoints(stat={}){
  return (Number(stat.ft)||0)+2*(Number(stat.two)||0)+3*(Number(stat.three)||0)+(Number(stat.pointsAdjustment)||0);
 }
-async function recordBasket(side,points,quick){
- if(!authUser||!state.p76PeriodMatchId)return;
- const matchId=state.p76PeriodMatchId,period=periodKey(state),recordedAt=clockNow(),operator=authUser.uid;
- if(quick?.context&&(quick.context.id!==matchId||quick.context.period!==period||quick.context.operator!==operator))return false;
- const picker=$(side==="home"?"v5HomePlayer":"v5AwayPlayer");
- const playerId=quick?.playerId??(picker?.dataset.match===matchId?picker.value:"");
- const eventId=push(ref(db,"p76Jugadores")).key;
+function applyBasket(root,job){
+ const {side,points,quick,matchId,period,recordedAt,operator,playerId,eventId}=job;
  const key=side+"Score",statKey={1:"ft",2:"two",3:"three"}[points];
- let executions=0;
- try{
-  const result=await runTransaction(ref(db),root=>{
-   executions++;
-   if(root===null)return null;
    const game=root.marcador,players=root.p76Jugadores;
    if(!matchesAction(game,matchId,period)||players?.partidoActual?.id!==matchId
     ||!players.partidoActual.started||game.breakActive||game.p76PeriodClosed||game.p76AndOnePending)return;
    if(points<0&&!(Number(game[key])>0))return;
+   const roster=players.nominas?.[matchId]?.[side]?.players||[];
+   if(playerId&&(!Object.values(roster).some(player=>player?.id===playerId)||
+    points>0&&Number(players.estadisticas?.[matchId]?.[side]?.[playerId]?.fouls)>=5))return;
    const all=players.estadisticas??={};
    const match=all[matchId]??={};
    const team=match[side]??={};
    const ledger=team.__team??={};
    const events=ledger.scoreEvents??={};
-   if(events[eventId])return;
+   if(events[eventId])return true;
    let assigned="";
    if(playerId){
-    const roster=players.nominas?.[matchId]?.[side]?.players||[];
-    if(!Object.values(roster).some(player=>player?.id===playerId))return;
     const stat=team[playerId]??={};
-    if(points>0&&Number(stat.fouls)>=5)return;
     if(points>0){
      stat[statKey]=(Number(stat[statKey])||0)+1;
      assigned=playerId;
@@ -1877,16 +1867,50 @@ async function recordBasket(side,points,quick){
    Object.assign(game,points>0?basketPatch(game,side,points,recordedAt):{[key]:Number(game[key])-1});
    events[eventId].score=String(game.homeScore||0)+'–'+String(game.awayScore||0);
    if(quick)window.p76SetLastPlay(game,{id:eventId,kind:'score',side,dorsal:quick.dorsal,label:{1:'Tiro libre',2:'Doble',3:'Triple'}[points]},recordedAt);
-   return root;
+ return true;
+}
+async function writeBaskets(jobs){
+ if(!jobs.length)return [];
+ let executions=0;
+ try{
+  const result=await runTransaction(ref(db),root=>{
+   executions++;
+   if(root===null)return null;
+   let applied=false;
+   for(const job of jobs)if(applyBasket(root,job))applied=true;
+   return applied?root:undefined;
   },{applyLocally:false});
-  if(quick)window.p76Log?.('debug','Firebase','Puntos · ejecuciones de la transacción: '+executions);
-  if(!result.committed||!result.snapshot.exists())window.p76FoulFeedback("No se registró el puntaje. Revisa el período y la jugadora.",true);
-   return result.committed&&result.snapshot.exists();
+  if(jobs.some(job=>job.quick))window.p76Log?.('debug','Firebase',
+   'Puntos · lote de '+jobs.length+' · ejecuciones: '+executions);
+  return jobs.map(job=>result.snapshot.child('p76Jugadores/estadisticas/'+job.matchId+'/'+job.side+'/__team/scoreEvents/'+job.eventId).exists());
  }catch(error){
   console.error("P76 puntuación:",error);
-  window.p76FoulFeedback("No se pudo guardar el puntaje.",true);
+  return jobs.map(()=>false);
  }
 }
+async function recordBasket(side,points,quick){
+ if(!authUser||!state.p76PeriodMatchId)return;
+ const matchId=state.p76PeriodMatchId,period=periodKey(state),recordedAt=clockNow(),operator=authUser.uid;
+ if(quick?.context&&(quick.context.id!==matchId||quick.context.period!==period||quick.context.operator!==operator))return false;
+ const picker=$(side==="home"?"v5HomePlayer":"v5AwayPlayer");
+ const playerId=quick?.playerId??(picker?.dataset.match===matchId?picker.value:"");
+ const [saved]=await writeBaskets([{side,points,quick,matchId,period,recordedAt,operator,playerId,eventId:push(ref(db,"p76Jugadores")).key}]);
+ if(!saved)window.p76FoulFeedback("No se registró el puntaje. Revisa el período y la jugadora.",true);
+ return saved;
+}
+async function recordQueuedBaskets(queue){
+ const jobs=[];
+ for(const item of queue){
+  const {id:matchId,period,operator,at:recordedAt}=item.player.context;
+  if(authUser?.uid!==operator)break;
+  jobs.push({side:item.side,points:item.points,quick:item.player,matchId,period,operator,recordedAt,
+   playerId:item.player.playerId,eventId:item.eventId});
+ }
+ const saved=await writeBaskets(jobs);
+ return queue.map((_,index)=>saved[index]===true);
+}
+window.p76QueuedBaskets=recordQueuedBaskets;
+
 function historyEntries(stats){
  const entries=[];
  for(const side of ["home","away"]){
@@ -5507,13 +5531,15 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   const failed=[];
   try{
    while(pointQueue.length){
-    const job=pointQueue[0],started=performance.now();
-    let saved=false;
-    try{saved=await window.p76QuickBasket(job.side,job.points,job.player)}catch{}
+    await new Promise(resolve=>setTimeout(resolve,100));
+    const batch=pointQueue.slice(0,10),started=performance.now();
+    const saved=await window.p76QueuedBaskets(batch).catch(()=>[]);
     const seconds=((performance.now()-started)/1000).toFixed(2);
-    window.p76Log?.(saved?'info':'error','Firebase','Puntos '+job.points+' '+(saved?'confirmados':'sin confirmar')+' · '+seconds+' s');
-    if(!saved)failed.push('+'+job.points+' #'+job.player.dorsal);
-    pointQueue.shift();
+    const confirmed=saved.filter(Boolean).length;
+    window.p76Log?.(confirmed===batch.length?'info':'error','Firebase',
+     'Puntos: '+confirmed+'/'+batch.length+' confirmados en '+seconds+' s');
+    batch.forEach((job,index)=>{if(!saved[index])failed.push('+'+job.points+' #'+job.player.dorsal)});
+    pointQueue.splice(0,batch.length);
     quickStatus.textContent=(pointQueue.length?pointQueue.length+' anotaciones por confirmar.':'')+
      (failed.length?' No guardadas: '+failed.join(', ')+'. Revisa Crónica.':pointQueue.length?'':'Anotaciones confirmadas · '+seconds+' s');
     refreshQuick(activeRegistration());
@@ -5530,7 +5556,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   if(!person)return;
   const quickInput={playerId:input.playerId,dorsal:String(person.number??''),name:person.name,type:input.kind};
   if(isPoints(input.kind)){
-   pointQueue.push({side:input.side,points:Number(input.kind),player:{...quickInput,context:{id,period,operator}}});
+   pointQueue.push({eventId:key,side:input.side,points:Number(input.kind),player:{...quickInput,context:{id,period,operator,at}}});
    quickStatus.textContent=pointQueue.length+' anotaciones por confirmar.';
    void drainPoints();
    refreshQuick(true);
