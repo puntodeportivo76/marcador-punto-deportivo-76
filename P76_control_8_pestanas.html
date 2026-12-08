@@ -2483,6 +2483,7 @@ async function finishMatch(administrative){
     periodResults:live.p76PeriodResults||null,
     homeColor:live.homeColor||'',awayColor:live.awayColor||'',
     chronicle:{...live.p76Chronicle,finished:{at:endedAt,label:administrative?'Cierre administrativo':'Fin del partido',period:window.p76Timing.periodKey(live),ms:window.p76MainClock.remaining(live,endedAt)}}};
+   finished.chronicleFile={filename:'PD76_Cronica_'+latest.id+'.csv',contentType:'text/csv',data:window.p76ChronicleCsv(finished,players.estadisticas?.[latest.id]||{},players.nominas?.[latest.id]||{})};
    const teams=data.teamIntroOverlay||{};
    const publicResult={homeScore:home,awayScore:away,administrative,
     homeName:teams.homeName||live.homeName||latest.homeName||"LOCAL",
@@ -5069,11 +5070,61 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 <style>
 #controls #p76ChroniclePanel{color:#fff}
+#p76ChroniclePanel .p76-chronicle-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:4px;align-items:end}
+#controls #p76ChroniclePanel .p76-chronicle-toolbar label{min-width:0;margin:0;font-size:11px}
+#controls #p76ChroniclePanel .p76-chronicle-toolbar select{width:100%;min-width:0}
+#controls #p76ChronicleAdd{padding:3px 6px;min-height:28px;font-size:11px;white-space:nowrap}
+#controls #p76ChronicleDownload{padding:4px 8px;margin-top:4px;font-size:11px}
 #p76ChroniclePanel label{display:inline-grid;gap:4px;margin:4px}
 #p76ChroniclePanel select{max-width:100%;color:#fff;background:#14283c}
 #p76ChronicleList{max-height:48vh;overflow:auto;padding:0 8px;list-style:none}
 #p76ChronicleList li{padding:7px 8px;margin-bottom:4px;border-left:3px solid var(--team-color,#52677b);background:#14283c}
 </style>
+<script>
+window.p76ChronicleRows=function(match,operations,stats,roster){
+  const events=Object.values(operations||{}).map(event=>({...event,kind:'operation'}));
+  for(const side of ['home','away']){
+   const rival=side==='home'?'away':'home';
+   const ledger=stats[side]?.__team;
+   for(const group of Object.values(ledger?.andOneEvents||{})){
+    const result={pending:'Libre pendiente',made:'Libre convertido',missed:'Libre fallado'}[group.outcome];
+    const status=group.voidedAt?'Anulada':result;
+    const label=['#'+group.dorsal,group.points===2?'Doble + falta':'Triple + falta',(match?.[rival+'Team']||'Rival')+' #'+group.defenderDorsal,status,!group.voidedAt?(group.points+(group.outcome==='made'?1:0))+' puntos':''].filter(Boolean).join(' · ');
+    events.push({side,period:group.period,kind:'score',action:String(group.points),foulSide:rival,includesMiss:group.outcome==='missed'&&!group.voidedAt,ms:group.clockMs,at:group.recordedAt,label,operator:group.operator});
+   }
+   for(const record of Object.values(stats[side]||{})){
+    for(const [kind,key] of [['score','scoreEvents'],['foul','foulEvents'],['correction','historyCorrections'],['play','playEvents']]){
+     for(const [eventId,event] of Object.entries(record[key]||{})){
+      if(event.andOneId)continue;
+      const player=Object.values(roster[side]?.players||{}).find(person=>person.id===event.playerId);
+      const period=event.period==='EX'?'OT'+(event.overtime||1):typeof event.period==='number'?'Q'+event.period:event.period;
+      const outgoing=Object.values(roster[side]?.players||{}).find(person=>person.id===event.outId);
+      const label=kind==='play'?(window.p76PlayLabels[event.kind]||event.kind||'Jugada')+(outgoing?' · Sale '+outgoing.name+' · Entra':'')
+       :kind==='score'?({1:'Tiro libre',2:'Doble',3:'Triple','-1':'Ajuste de −1 punto'}[event.points]||event.points+' puntos')
+       :kind==='foul'?'Falta'+(event.type?' · '+event.type:'')
+       :'Corrección '+event.before+' → '+event.after+' · '+event.reason;
+      const cancelled=kind==='play'&&event.voidedAt||kind==='score'&&record.historyCorrections?.[eventId]?.after===0||kind==='foul'&&event.correctedAt;
+      const action=kind==='score'?String(event.points):kind==='foul'?event.type||'personal':kind==='correction'?'undo':event.kind;
+      events.push({side,period,kind,action,ms:event.clockMs,at:event.recordedAt,label:label+(cancelled?' · Anulada':''),player:player?.name||event.name||(event.dorsal!=null?'#'+event.dorsal:''),score:event.score,note:event.note,operator:event.operator});
+     }
+    }
+   }
+  }
+  return events;
+};
+window.p76ChronicleCsv=function(match,stats,roster){
+ const columns=['partido_id','fecha_utc','periodo','reloj_ms','tipo','accion','equipo','jugadora','evento','marcador','observacion','operador'];
+ const quote=value=>{
+  const cell=String(value??'');
+  const safe=typeof value==='string'&&/^\s*[=+@-]/.test(cell)?"'"+cell:cell;
+  return '"'+safe.replaceAll('"','""')+'"';
+ };
+ const rows=window.p76ChronicleRows(match,match.chronicle,stats,roster)
+  .sort((a,b)=>(a.at||0)-(b.at||0))
+  .map(event=>[match.id,event.at?new Date(event.at).toISOString():'',event.period,event.ms,event.kind,event.action,match[event.side+'Team'],event.player,event.label,event.score,event.note,event.operator]);
+ return [columns,...rows].map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n';
+};
+</script>
 <script type="module" id="p76-chronicle">
 import {getApp} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
 import {getDatabase,ref,get,onValue,runTransaction,update} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js';
@@ -5090,11 +5141,11 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  registerTab.textContent='Registro';
  const panel=document.createElement('div');
  panel.className='p76-tabpanel';panel.dataset.panel='10';panel.id='p76ChroniclePanel';
- panel.innerHTML='<button type="button" class="p76-extra-btn" id="p76ChronicleAdd">Registrar jugada</button><label>Partido <select id="p76ChronicleMatch"></select></label><label>Equipo <select id="p76ChronicleTeam"><option value="">Todos</option><option value="home">Local</option><option value="away">Visita</option></select></label><label>Evento <select id="p76ChronicleKind"><option value="">Todos</option><option value="score">Puntos</option><option value="foul">Faltas</option><option value="correction">Correcciones</option><option value="operation">Operación</option><option value="play">Jugadas</option></select></label><label>Período <select id="p76ChroniclePeriod"><option value="">Todos</option></select></label><p role="status" id="p76ChronicleStatus"></p><ol id="p76ChronicleList"></ol>';
+ panel.innerHTML='<div class="p76-chronicle-toolbar"><label>Equipo <select id="p76ChronicleTeam"><option value="">Todos</option><option value="home">Local</option><option value="away">Visita</option></select></label><label>Evento <select id="p76ChronicleKind"><option value="">Todos</option><option value="score">Puntos</option><option value="foul">Faltas</option><option value="correction">Correcciones</option><option value="operation">Operación</option><option value="play">Jugadas</option></select></label><label>Período <select id="p76ChroniclePeriod"><option value="">Todos</option></select></label><button type="button" class="p76-extra-btn" id="p76ChronicleAdd" aria-label="Registrar jugada">+ Jugada</button></div><button type="button" class="p76-extra-btn" id="p76ChronicleDownload" hidden>Descargar último CSV</button><p role="status" id="p76ChronicleStatus"></p><ol id="p76ChronicleList"></ol>';
  document.querySelector('#controls .p76-tabpanel[data-panel="0"]').after(panel);
  const find=id=>panel.querySelector('#p76Chronicle'+id);
- const matchPicker=find('Match'),teamPicker=find('Team'),kindPicker=find('Kind'),periodPicker=find('Period');
- let db,current,archives={},stats={},roster={},live={},stops=[],session=0,selection=0;
+ const teamPicker=find('Team'),kindPicker=find('Kind'),periodPicker=find('Period');
+ let db,current,lastFile,selectedMatch='',stats={},roster={},live={},stops=[],session=0,selection=0;
  const dialog=document.createElement('dialog');
  dialog.innerHTML='<form><h2>Registrar jugada</h2><label>Acción <select name="kind"></select></label><label>Equipo <select name="side"></select></label><label id="p76PlayPlayerLabel"><span>Jugadora</span> <select name="playerId"></select></label><label id="p76PlayOutgoing">Sale <select name="outId"></select></label><label>Observación <input name="note" maxlength="160"></label><p role="status"></p><button type="button">Cancelar</button> <button type="submit">Guardar</button></form>';
  document.getElementById('remotePanel').append(dialog);
@@ -5115,7 +5166,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  fields.kind.onchange=fields.side.onchange=updatePlayers;
  let entry=null;
  find('Add').onclick=()=>{
-  if(!current?.started||matchPicker.value!==current.id||live.p76PeriodMatchId!==current.id||live.breakActive||live.p76PeriodClosed||live.p76AndOnePending)return;
+  if(!current?.started||selectedMatch!==current.id||live.p76PeriodMatchId!==current.id||live.breakActive||live.p76PeriodClosed||live.p76AndOnePending)return;
   entry={id:current.id,period:window.p76Timing.periodKey(live),key:crypto.randomUUID()};
   fields.side.replaceChildren(...['home','away'].map(side=>new Option(current[side+'Team']||side,side)));
   fields.side.value=quickSide;
@@ -5404,42 +5455,22 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   }catch{status.textContent='No se pudo guardar la jugada.'}
   finally{saving=false;submit.disabled=false}
  };
- const title=match=>[match.homeTeam||'Local',match.awayTeam||'Visita'].join(' – ');
+ const download=find('Download');
+ download.onclick=()=>{
+  if(!lastFile?.data)return;
+  const url=URL.createObjectURL(new Blob(['\ufeff',lastFile.data],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download=lastFile.filename;link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
  function render(){
   refreshQuick(activeRegistration());
   if(!panel.classList.contains('active'))return;
-  const selected=matchPicker.value,active=selected===current?.id&&current.started;
-  const match=active?current:archives[selected];
+  const selected=selectedMatch,active=selected===current?.id&&current.started;
+  const match=active?current:null;
+  download.hidden=active||!lastFile?.data;
   add.disabled=!(active&&live.p76PeriodMatchId===selected&&!live.breakActive&&!live.p76PeriodClosed&&!live.p76AndOnePending);
  
-  const events=Object.values(active?live.p76Chronicle||{}:match?.chronicle||{}).map(event=>({...event,kind:'operation'}));
-  for(const side of ['home','away']){
-   const rival=side==='home'?'away':'home';
-   const ledger=stats[side]?.__team;
-   for(const group of Object.values(ledger?.andOneEvents||{})){
-    const result={pending:'Libre pendiente',made:'Libre convertido',missed:'Libre fallado'}[group.outcome];
-    const status=group.voidedAt?'Anulada':result;
-    const label=['#'+group.dorsal,group.points===2?'Doble + falta':'Triple + falta',(match?.[rival+'Team']||'Rival')+' #'+group.defenderDorsal,status,!group.voidedAt?(group.points+(group.outcome==='made'?1:0))+' puntos':''].filter(Boolean).join(' · ');
-    events.push({side,period:group.period,kind:'score',action:String(group.points),foulSide:rival,includesMiss:group.outcome==='missed'&&!group.voidedAt,ms:group.clockMs,at:group.recordedAt,label,operator:group.operator});
-   }
-   for(const record of Object.values(stats[side]||{})){
-    for(const [kind,key] of [['score','scoreEvents'],['foul','foulEvents'],['correction','historyCorrections'],['play','playEvents']]){
-     for(const [eventId,event] of Object.entries(record[key]||{})){
-      if(event.andOneId)continue;
-      const player=Object.values(roster[side]?.players||{}).find(person=>person.id===event.playerId);
-      const period=event.period==='EX'?'OT'+(event.overtime||1):typeof event.period==='number'?'Q'+event.period:event.period;
-      const outgoing=Object.values(roster[side]?.players||{}).find(person=>person.id===event.outId);
-      const label=kind==='play'?(window.p76PlayLabels[event.kind]||event.kind||'Jugada')+(outgoing?' · Sale '+outgoing.name+' · Entra':'')
-       :kind==='score'?({1:'Tiro libre',2:'Doble',3:'Triple','-1':'Ajuste de −1 punto'}[event.points]||event.points+' puntos')
-       :kind==='foul'?'Falta'+(event.type?' · '+event.type:'')
-       :'Corrección '+event.before+' → '+event.after+' · '+event.reason;
-      const cancelled=kind==='play'&&event.voidedAt||kind==='score'&&record.historyCorrections?.[eventId]?.after===0||kind==='foul'&&event.correctedAt;
-      const action=kind==='score'?String(event.points):kind==='foul'?event.type||'personal':kind==='correction'?'undo':event.kind;
-      events.push({side,period,kind,action,ms:event.clockMs,at:event.recordedAt,label:label+(cancelled?' · Anulada':''),player:player?.name||event.name||(event.dorsal!=null?'#'+event.dorsal:''),score:event.score,note:event.note,operator:event.operator});
-     }
-    }
-   }
-  }
+  const events=active?window.p76ChronicleRows(match,live.p76Chronicle,stats,roster):[];
   const priorPeriod=periodPicker.value;
   periodPicker.replaceChildren(new Option('Todos',''),...Array.from(new Set(events.map(event=>event.period).filter(Boolean))).sort().map(period=>new Option(period,period)));
   periodPicker.value=Array.from(periodPicker.options).some(option=>option.value===priorPeriod)?priorPeriod:'';
@@ -5462,11 +5493,11 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
     return row;
    });
   find('List').replaceChildren(...rows);
-  find('Status').textContent=rows.length?'':match?'Sin eventos para esta selección.':'No hay partidos disponibles.';
+  find('Status').textContent=rows.length?'':match?'Sin eventos para esta selección.':'Sin partido en curso.';
  }
  let stopStats;
  function selectMatch(){
-  const id=matchPicker.value,token=++selection;
+  const id=selectedMatch,token=++selection;
   stopStats?.();stopStats=null;stats={};roster={};
   if(!id){render();return}
   stopStats=onValue(ref(db,'p76Jugadores/estadisticas/'+id),snapshot=>{
@@ -5479,25 +5510,23 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   render();
  }
  function choices(){
-  const old=matchPicker.value;
-  const options=Object.values(archives).sort((a,b)=>b.endedAt-a.endedAt).map(item=>new Option(title(item)+' · '+new Date(item.endedAt).toLocaleString('es-CL'),item.id));
-  if(current?.started)options.unshift(new Option(title(current)+' · En curso',current.id));
-  matchPicker.replaceChildren(...options);
-  if(registerOpen()&&current?.started)matchPicker.value=current.id;
-  else if(options.some(option=>option.value===old))matchPicker.value=old;
-  if(matchPicker.value!==old)selectMatch();else render();
+  const next=current?.started?current.id:'';
+  if(selectedMatch===next){render();return}
+  selectedMatch=next;
+  teamPicker.value=kindPicker.value=periodPicker.value='';
+  selectMatch();
  }
  function stop(){
   session++;selection++;stopStats?.();stopStats=null;
   for(const unsubscribe of stops)unsubscribe();
-  stops=[];matchPicker.replaceChildren();current=null;archives={};live={};
+  stops=[];selectedMatch='';current=null;lastFile=null;live={};
  }
  function start(){
   const token=++session;
   try{db=getDatabase(getApp())}catch{find('Status').textContent='El control todavía se está conectando.';return}
   const failed=()=>{if(token===session)find('Status').textContent='No se pudo cargar la crónica.'};
   stops.push(onValue(ref(db,'marcador'),snapshot=>{if(token===session){live=snapshot.val()||{};render()}},failed));
-  stops.push(onValue(ref(db,'p76Jugadores/partidosFinalizados'),snapshot=>{if(token===session){archives=snapshot.val()||{};choices()}},failed));
+  stops.push(onValue(ref(db,'p76Jugadores/ultimoPartidoFinalizado/chronicleFile'),snapshot=>{if(token===session){lastFile=snapshot.val();render()}},failed));
   stops.push(window.p76ObserveCurrentMatch(snapshot=>{if(token===session){current=snapshot.val();choices()}},failed));
  }
  button.addEventListener('click',()=>{
@@ -5512,7 +5541,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   }else if(stops.length)stop();
  });
  for(const section of [panel,registerPanel])observeTabs.observe(section,{attributes:true,attributeFilter:['class']});
- matchPicker.addEventListener('change',selectMatch);
+
  for(const picker of [teamPicker,kindPicker,periodPicker])picker.addEventListener('change',render);
 }
 </script>
@@ -5610,7 +5639,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
 #p76QuickPlays [aria-label="Acciones rápidas"]{grid-template-columns:repeat(3,minmax(0,1fr))}
 #controls #p76QuickPlays #p76RegisterAndOne{
  min-width:0;min-height:44px;padding:3px;border:1px solid #b7cce0;border-radius:8px;
- background:linear-gradient(90deg,#b71724 50%,#087627 50%)!important;color:#fff!important;
+ background:linear-gradient(90deg,#087627 50%,#b71724 50%)!important;color:#fff!important;
 }
 #controls #p76QuickPlays #p76RegisterAndOne:disabled{opacity:.65!important}
 #p76RegisterAndOne strong,#p76RegisterAndOne small{display:block;line-height:1.05}
