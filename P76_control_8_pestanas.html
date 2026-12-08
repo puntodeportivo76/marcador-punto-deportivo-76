@@ -34,7 +34,7 @@ if(new URLSearchParams(location.search).get('view')!=='scoreboard'){
   if(!logout)return;
   const details=document.createElement('details');
   details.id='p76Diagnostics';
-  details.innerHTML='<summary>Diagnóstico del control remoto</summary><div class="p76-diagnostics-toolbar"><label>Nivel <select><option value="">Todos</option></select></label><button type="button" id="p76DiagnosticsExport">Descargar JSON</button></div><button type="button" id="p76FirebaseProbe" class="p76-extra-btn">Medir Firebase: raíz y marcador</button><p id="p76FirebaseProbeStatus" role="status"></p><pre aria-label="Registro de diagnóstico"></pre>';
+  details.innerHTML='<summary>Diagnóstico del control remoto</summary><div class="p76-diagnostics-toolbar"><label>Nivel <select><option value="">Todos</option></select></label><button type="button" id="p76DiagnosticsExport">Descargar JSON</button></div><button type="button" id="p76FirebaseProbe" class="p76-extra-btn">Medir Firebase: raíz y marcador</button><p id="p76FirebaseProbeStatus" role="status"></p><button type="button" class="p76-extra-btn" id="p76CompactActiveLogos">Reducir escudos del marcador</button><p id="p76CompactActiveLogosStatus" role="status"></p><pre aria-label="Registro de diagnóstico"></pre>';
   logout.closest('.p76-tabpanel')?.append(details);
   const select=details.querySelector('select'), output=details.querySelector('pre');
   const names={debug:'Depuración',info:'Información',warn:'Advertencias',error:'Errores'};
@@ -3322,6 +3322,38 @@ async function compactMatchLogo(source){
  }
  return source;
 }
+document.addEventListener('click',async event=>{
+ const button=event.target.closest?.('#p76CompactActiveLogos');
+ if(!button||button.disabled)return;
+ const status=el('p76CompactActiveLogosStatus');
+ if(!currentUser){status.textContent='Inicia sesión para reducir los escudos.';return}
+ const operator=currentUser.uid;
+ button.disabled=true;
+ status.textContent='Comprimiendo los escudos del marcador…';
+ try{
+  const game=ref(db,'marcador');
+  const [marker,home,away]=await Promise.all(['p76PeriodMatchId','homeLogo','awayLogo'].map(key=>get(ref(db,'marcador/'+key))));
+  const oldHome=home.val()||'',oldAway=away.val()||'';
+  const [homeLogo,awayLogo]=await Promise.all([compactMatchLogo(oldHome),compactMatchLogo(oldAway)]);
+  if(homeLogo===oldHome&&awayLogo===oldAway){status.textContent='Los escudos activos ya son livianos o se cargan desde un enlace.';return}
+  const result=await runTransaction(game,current=>{
+   if(current===null)return null;
+   if(currentUser?.uid!==operator||(current.p76PeriodMatchId??null)!==marker.val()||
+    (current.homeLogo||'')!==oldHome||(current.awayLogo||'')!==oldAway)return;
+   return {...current,homeLogo,awayLogo};
+  },{applyLocally:false});
+  if(!result.committed||!result.snapshot.exists()){
+   status.textContent='El marcador cambió durante la compresión. Vuelve a intentar.';
+   return;
+  }
+  const kib=value=>(value.length/1024).toFixed(1);
+  status.textContent='Escudos del marcador: '+kib(oldHome+oldAway)+' → '+kib(homeLogo+awayLogo)+' KiB.';
+  window.p76Log?.('info','Equipos',status.textContent);
+ }catch(error){
+  status.textContent='No se pudieron reducir los escudos del marcador.';
+  console.error('P76 escudos activos:',error);
+ }finally{button.disabled=false}
+});
 async function saveTeams(){
  if(!currentUser){msg('Inicia sesión para aplicar los equipos.');return}
  const home=collect('home'),away=collect('away');
