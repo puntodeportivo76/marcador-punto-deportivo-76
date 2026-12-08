@@ -5188,7 +5188,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  const registerState=document.createElement('p');
  registerState.className='p76-register-status';
  registerState.setAttribute('role','status');
- quickStatus.before(registerState);
+ quick.querySelector('section').before(registerState,quickStatus);
  function sendStatus(status,label){
   status.textContent=label;
   const timer=setTimeout(()=>{status.textContent='Firebase aún no confirma. Espera antes de repetir la jugada.'},2500);
@@ -5207,7 +5207,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  const free=document.createElement('div');
  free.className='p76-and-one-free';free.hidden=true;
  free.innerHTML='<strong></strong> <button type="button" class="p76-extra-btn" data-result="made">Convertido +1</button> <button type="button" class="p76-extra-btn" data-result="missed">Fallado</button>';
- quickStatus.before(free);
+ registerState.before(free);
  const playDialog=document.createElement('dialog');
  playDialog.className='p76-and-one-dialog';
  playDialog.innerHTML='<form><h2>Canasta + falta</h2><p></p><label>Canasta <select name="points"><option value="2">Doble +2</option><option value="3">Triple +3</option></select></label><label>Defensora rival <select name="defender" required></select></label><div><button type="button">Cancelar</button> <button type="submit">Registrar canasta y falta</button></div><p role="status"></p></form>';
@@ -5340,10 +5340,6 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   const color=teamColor(live[side+'Color'],'#ffffff');
   numbers.style.setProperty('--p76-jersey',color);
   numbers.style.setProperty('--p76-jersey-ink',dorsalInk(color));
-  const stateMsg=live.p76PeriodClosed?'Período cerrado. Abre el siguiente período para registrar.':
-   live.breakActive?'Descanso en curso. Registro se habilita al terminar.':
-   window.p76MainClock.remaining(live)===0?'Reloj en 00:00. Revisa las jugadas pendientes antes de cerrar el período.':'';
-  if(registerState.textContent!==stateMsg)registerState.textContent=stateMsg;
   const selected=Object.values(roster[side]?.players||{}).find(player=>player.id===quickPlayer);
   quick.querySelector('#p76SelectedPlayer').textContent=selected?['#'+selected.number,selected.name].join(' · '):'Selecciona un dorsal';
   const notices=[];
@@ -5360,6 +5356,12 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   if(foulAlerts.textContent!==foulMessage)foulAlerts.textContent=foulMessage;
   const excluded=Number(stats[side]?.[quickPlayer]?.fouls)>=5;
   const pending=live.p76AndOnePending;
+  const stateMsg=saving?'':pending?'Resuelve el tiro libre pendiente para volver a registrar jugadas.':
+   live.p76PeriodClosed?'Período cerrado. Continúa desde Partido.':
+   live.breakActive?'Descanso en curso. Registro se habilita al terminar.':
+   excluded?'La jugadora seleccionada está excluida. Selecciona otro dorsal.':
+   !quickPlayer?'':window.p76MainClock.remaining(live)===0?'Reloj en 00:00. Revisa las jugadas pendientes antes de cerrar el período.':'';
+  if(registerState.textContent!==stateMsg)registerState.textContent=stateMsg;
   for(const button of actions.querySelectorAll('[data-kind]'))button.disabled=excluded||!quickPlayer||saving||live.breakActive||live.p76PeriodClosed||!!pending;
   andOne.disabled=excluded||!quickPlayer||saving||!!pending||live.breakActive||live.p76PeriodClosed||!!live.shotClockPendingAt;
   free.hidden=!pending;
@@ -5698,7 +5700,8 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
 .p76-and-one-dialog label{display:grid;gap:3px;margin:8px 0}
 .p76-and-one-dialog button,.p76-and-one-dialog select{min-height:40px}
 #p76QuickPlays .p76-and-one-free[hidden]{display:none}
-.p76-and-one-free{padding:7px;border:1px solid #ffad47;border-radius:6px;margin:6px 0}
+#p76QuickPlays .p76-and-one-free{align-items:center;padding:3px 4px;border:1px solid #ffad47;border-radius:6px;margin:3px 0;font-size:11px}
+#p76QuickPlays .p76-and-one-free button{min-height:30px;padding:3px 6px;font-size:11px}
 </style>
 <style id="p76-compact-register">
 #p76QuickPlays{padding:3px}
