@@ -1364,7 +1364,7 @@ html.p76OverlayMode #p76TimingBreakDisplay:not([hidden]){position:fixed;inset:0;
 <div class="v8-points" id="v8AwayScore">0</div>
 <div class="v8-team v8-visit"><span class="v8-color" id="v8AwayColor"></span><div class="v8-name" id="v8AwayName">VISITA</div><div class="v8-sub">FALTAS <b id="v8AwayFouls">0</b> · T <b id="v8AwayTimeouts">0</b></div></div>
 </div></div><a class="p76-extra-btn" href="?view=scoreboard" rel="noopener" target="_blank">Abrir marcador en pantalla</a></div></div><div class="p76-tabpanel" data-panel="6"><div class="p76-group" id="p76Players"><div class="v6rosterlayout"><div class="v6rosterleft"><h3>Equipo y categoría</h3><label>Equipo<select id="p76Team"><option value="home">LOCAL</option><option value="away">VISITA</option></select></label><label>Categoría<select id="p76Category"><option>U9</option><option>U11</option><option>U12</option><option selected>U13</option><option>U14</option><option>U15</option><option>U16</option><option>U17</option><option>U18</option><option>U19</option><option>U21</option><option>Adulto</option><option>Máster</option></select></label><label>Género<select id="p76Gender"><option value="femenino">Femenino</option><option value="masculino">Masculino</option></select></label><p class="p76-help" id="p76PlayerStatus">Inicia sesión para cargar el catálogo.</p><p class="p76-help">Máximo 12 jugadoras por equipo. Guarda la nómina antes del partido.</p></div><div class="v6rosterright"><div class="v6rosterhead">Editar jugadoras</div><div class="v6nav"><button id="v6Prev">◀</button><span id="v6Index">Jugadora 0 de 0</span><button id="v6Next">▶</button></div><div id="p76Roster"></div><div class="v7rosteractions"><div class="p76-grid-two"><button class="p76-extra-btn" id="p76AddPlayer">+ Nueva jugadora</button><button class="p76-extra-btn" id="p76SaveRoster">Guardar nómina</button></div><div class="p76-grid-two"><button class="p76-extra-btn" id="p76Export">Descargar CSV</button><label class="p76-extra-btn">Importar CSV <input accept=".csv,text/csv" id="p76Import" style="display:none" type="file"/></label></div></div></div></div></div></div>
-<div class="p76-tabpanel" data-panel="8"><div class="p76-group p76-statistics"><div class="p76-stats-toolbar"><strong>ESTADÍSTICAS POR JUGADORA</strong><label>Equipo <select id="p76StatsTeam"><option value="home">LOCAL</option><option value="away">VISITA</option></select></label><button class="p76-extra-btn" id="p76StatsRefresh" type="button">Actualizar</button><button class="p76-extra-btn" id="p76RepairRoster" type="button">Recuperar nómina</button><button class="p76-extra-btn" id="p76DownloadMatch" type="button" disabled title="Disponible al finalizar el partido">Descargar</button></div><p id="p76StatsStatus" class="p76-help">Selecciona un equipo para consultar sus estadísticas.</p><div class="p76-stats-scroll"><table class="p76-stats-table"><thead><tr><th>N.º</th><th>Jugadora</th><th>+1</th><th>+2</th><th>+3</th><th>PTS</th><th>Faltas</th><th>RO</th><th>RD</th><th>REB</th><th>AS</th><th>FR</th><th>ROB</th><th>BL</th><th>PER</th><th>TL−</th><th>T2−</th><th>T3−</th><th>% TL</th><th>% T2</th><th>% T3</th></tr></thead><tbody id="p76StatsRows"><tr><td colspan="7">Sin datos cargados</td></tr></tbody><tfoot id="p76StatsTotals"></tfoot></table></div><p class="p76-help">+1, +2 y +3 son canastas registradas. PTS incluye los ajustes por descuentos de −1. Los puntos del equipo sin jugadora seleccionada no se asignan individualmente.</p></div></div><div class="p76-tabpanel" data-panel="7"><div class="p76-group p76-settings"><h3>Configuración y acceso</h3><p>Administración de la sesión del control remoto.</p><p id="p76SessionInfo">Sesión activa</p><button class="p76-extra-btn" id="p76AdministrativeClose" type="button" disabled>Cierre administrativo</button><button class="p76-extra-btn" id="p76HistoryOpen" type="button">Historial y correcciones</button><button class="p76-extra-btn" id="p76LogoutSettings" type="button">Cerrar sesión</button></div></div><div class="footer">CONTROL REMOTO • PUNTO DEPORTIVO 76</div>
+<div class="p76-tabpanel" data-panel="8"><div class="p76-group p76-statistics"><div class="p76-stats-toolbar"><strong>ESTADÍSTICAS POR JUGADORA</strong><label>Equipo <select id="p76StatsTeam"><option value="home">LOCAL</option><option value="away">VISITA</option></select></label><button class="p76-extra-btn" id="p76StatsRefresh" type="button">Actualizar</button><button class="p76-extra-btn" id="p76RepairRoster" type="button">Recuperar nómina</button><button class="p76-extra-btn" id="p76DownloadMatch" type="button" disabled title="Disponible al finalizar el partido">Descargar estadísticas y crónica</button></div><p id="p76StatsStatus" class="p76-help">Selecciona un equipo para consultar sus estadísticas.</p><div class="p76-stats-scroll"><table class="p76-stats-table"><thead><tr><th>N.º</th><th>Jugadora</th><th>+1</th><th>+2</th><th>+3</th><th>PTS</th><th>Faltas</th><th>RO</th><th>RD</th><th>REB</th><th>AS</th><th>FR</th><th>ROB</th><th>BL</th><th>PER</th><th>TL−</th><th>T2−</th><th>T3−</th><th>% TL</th><th>% T2</th><th>% T3</th></tr></thead><tbody id="p76StatsRows"><tr><td colspan="7">Sin datos cargados</td></tr></tbody><tfoot id="p76StatsTotals"></tfoot></table></div><p class="p76-help">+1, +2 y +3 son canastas registradas. PTS incluye los ajustes por descuentos de −1. Los puntos del equipo sin jugadora seleccionada no se asignan individualmente.</p></div></div><div class="p76-tabpanel" data-panel="7"><div class="p76-group p76-settings"><h3>Configuración y acceso</h3><p>Administración de la sesión del control remoto.</p><p id="p76SessionInfo">Sesión activa</p><button class="p76-extra-btn" id="p76AdministrativeClose" type="button" disabled>Cierre administrativo</button><button class="p76-extra-btn" id="p76HistoryOpen" type="button">Historial y correcciones</button><button class="p76-extra-btn" id="p76LogoutSettings" type="button">Cerrar sesión</button></div></div><div class="footer">CONTROL REMOTO • PUNTO DEPORTIVO 76</div>
 </div>
 </section>
 <script type="module">
@@ -2569,11 +2569,11 @@ matchNotice.setAttribute('role','status');
 matchNotice.setAttribute('aria-live','polite');
 $('remotePanel').append(matchNotice);
 let matchNoticeTimer;
-function showMatchNotice(message,error=false,duration=error?0:3500){
+function showMatchNotice(message,error=false,duration=3500){
  clearTimeout(matchNoticeTimer);
  matchNotice.textContent=message;
  matchNotice.classList.toggle('p76-match-error',error);
- if(duration>0)matchNoticeTimer=setTimeout(()=>{matchNotice.textContent='';},duration);
+ if(error||duration>0)matchNoticeTimer=setTimeout(()=>{matchNotice.textContent='';},error?3000:duration);
 }
 window.p76FoulFeedback=showMatchNotice;
 function confirmMatch(title,action,detail='',administrative=false,shotResolution=false,possessionAction=false){
@@ -3363,8 +3363,18 @@ $('p76DownloadMatch').onclick=async()=>{
    if(!players.length)rows.push([id,name,category,'','Sin nómina registrada',0,0,0,0,0,0,...Array(window.p76PlayColumns.length).fill(''),new Date(match.endedAt).toLocaleString('es-CL')]);
   }
   const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
-  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob);
-  const a=document.createElement('a');a.href=url;a.download=`P76_Estadisticas_${id}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const chronicle=match.chronicleFile?.data||window.p76ChronicleCsv(match,
+   {home:hstats.val()||{},away:astats.val()||{}},{home:hs.val()||{},away:as.val()||{}});
+  const files=[
+   [`P76_Estadisticas_${id}.csv`,csv],
+   [`PD76_Cronica_${id}.csv`,'\uFEFF'+chronicle.replace(/^\uFEFF/,'')]
+  ];
+  for(const [filename,content] of files){
+   const url=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8;'}));
+   const link=document.createElement('a');link.href=url;link.download=filename;
+   document.body.append(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
  }catch(e){alert('No se pudo descargar el registro: '+e.message)}
 };
 window.p76ObserveCurrentMatch(()=>{if(user)p76UpdateDownloadState().catch(console.warn)});
