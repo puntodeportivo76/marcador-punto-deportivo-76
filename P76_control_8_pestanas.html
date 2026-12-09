@@ -1932,6 +1932,62 @@ window.p76FastPoint=async job=>{
  },{applyLocally:false});
  return snapshot.child('p76PeriodMatchId').val()===job.player.context.id&&snapshot.child('p76ScoreReceipts/'+job.eventId).exists();
 };
+function applyFastAndOne(game,job){
+ const req=job.andOne,{id,match,period,side,points}=req,at=job.player.context.at;
+ if(game?.p76PeriodMatchId!==match)return false;
+ const prior=game.p76ScoreReceipts?.[id];
+ if(prior&&(!job.result||prior.result?.id===job.result.resultId))return true;
+ if(!matchesAction(game,match,period)||game.breakActive||game.p76PeriodClosed)return false;
+ if(!prior){
+  if(game.p76AndOnePending||game.shotClockPendingAt||Number(game.timeoutEndAt)>at||![2,3].includes(points))return false;
+  const ms=mainClockMs(game,at),rival=side==='home'?'away':'home';
+  Object.assign(game,basketPatch(game,side,points,at),clockFields(ms),shotClockFields(shotClockMs(game,at)),{shotClockResumeOnMainStart:false});
+  game[rival+'Fouls']=collectiveCount(game,rival)+1;
+  (game.p76ScoreReceipts??={})[id]={kind:'andOne',side,points,period,clockMs:ms,q:game.q,overtime:Number(game.overtimeNumber)||0};
+  game.p76AndOnePending={id,side,dorsal:job.player.dorsal,fast:true};
+  window.p76SetLastPlay(game,{kind:'andOne',id,side,dorsal:job.player.dorsal,label:'Canasta + falta'},at);
+  if(!job.result)return true;
+ }
+ if(game.p76AndOnePending?.id!==id||game.p76ScoreReceipts[id].result)return false;
+ const {command,resultId,at:resultAt}=job.result;
+ if(!['made','missed'].includes(command)||!resultId)return false;
+ const ms=mainClockMs(game,resultAt);
+ if(command==='made')Object.assign(game,basketPatch(game,side,1,resultAt));
+ game.p76ScoreReceipts[id].result={id:resultId,command,clockMs:ms};
+ game.p76AndOnePending=null;
+ window.p76SetLastPlay(game,{kind:'andOne',id,side,dorsal:job.player.dorsal,label:command==='made'?'Libre convertido':'Libre fallado'},resultAt);
+ return true;
+}
+window.p76FastAndOne=async job=>{
+ if(authUser?.uid!==job.player.context.operator)return false;
+ const {snapshot}=await runTransaction(ref(db,'marcador'),game=>game===null?null:applyFastAndOne(game,job)?game:undefined,{applyLocally:false});
+ const receipt=snapshot.child('p76ScoreReceipts/'+job.eventId).val();
+ return snapshot.child('p76PeriodMatchId').val()===job.player.context.id&&!!receipt&&(!job.result||receipt.result?.id===job.result.resultId);
+};
+function syncFastAndOne(players,job,receipt){
+ const {id,match,side,period,shooter,defender}=job.andOne;
+ const rival=side==='home'?'away':'home';
+ if(!receipt.result||!job.result||receipt.result.id!==job.result.resultId)return false;
+ const getPlayer=(team,id)=>Object.values(players.nominas?.[match]?.[team]?.players||{}).find(player=>player?.id===id);
+ const shooterPlayer=getPlayer(side,shooter),defenderPlayer=getPlayer(rival,defender);
+ if(!shooterPlayer||!defenderPlayer)return false;
+ const all=players.estadisticas??={},matchStats=all[match]??={},offense=matchStats[side]??={},defense=matchStats[rival]??={};
+ const ledger=offense.__team??={},groups=ledger.andOneEvents??={};
+ if(groups[id])return true;
+ const points=ledger.scoreEvents??={},playEvents=ledger.playEvents??={};
+ const shooterStat=offense[shooter]??={},defenderStat=defense[defender]??={};
+ const key=receipt.points===2?'two':'three',event={andOneId:id,playerId:shooter,period,
+  clockMs:receipt.clockMs,recordedAt:job.player.context.at,operator:job.player.context.operator};
+ shooterStat[key]=(Number(shooterStat[key])||0)+1;
+ defenderStat.fouls=(Number(defenderStat.fouls)||0)+1;
+ points[id]={...event,points:receipt.points};
+ (defenderStat.foulEvents??={})[id]={...event,playerId:defender,period:receipt.q,overtime:receipt.overtime,type:'shooting',penalty:'one'};
+ const result=receipt.result,free={...event,clockMs:result.clockMs,recordedAt:job.result.at};
+ if(result.command==='made'){shooterStat.ft=(Number(shooterStat.ft)||0)+1;points[result.id]={...free,points:1}}
+ else playEvents[result.id]={...free,kind:'ftMiss'};
+ groups[id]={...event,points:receipt.points,defender,dorsal:String(shooterPlayer.number??''),defenderDorsal:String(defenderPlayer.number??''),outcome:result.command,resultId:result.id,resolvedAt:job.result.at};
+ return true;
+}
 function applyFastDetails(root,jobs){
  const game=root.marcador,players=root.p76Jugadores;
  if(!players?.partidoActual?.started||players.partidoActual.id!==game?.p76PeriodMatchId)return;
@@ -1941,6 +1997,10 @@ function applyFastDetails(root,jobs){
   const receipt=game.p76ScoreReceipts?.[job.eventId];
   if(!receipt||context.id!==game.p76PeriodMatchId||receipt.side!==job.side||
    receipt.points!==job.points||receipt.period!==context.period)continue;
+  if(job.andOne){
+   if(receipt.kind==='andOne'&&syncFastAndOne(players,job,receipt)){receipt.synced=true;accepted=true}
+   continue;
+  }
   const roster=players.nominas?.[context.id]?.[job.side]?.players||[];
   if(!Object.values(roster).some(player=>player?.id===playerId))continue;
   const all=players.estadisticas??={};
@@ -1972,7 +2032,7 @@ window.p76FlushFastPoints=async matchId=>{
   }
   if(!jobs.length)return true;
   jobs.sort((a,b)=>a.player.context.at-b.player.context.at);
-  for(const job of jobs)if(!await window.p76FastPoint(job))return false;
+  for(const job of jobs)if(!await (job.andOne?window.p76FastAndOne(job):window.p76FastPoint(job)))return false;
   const {snapshot}=await runTransaction(ref(db),root=>{
    if(root===null)return null;
    if(authUser?.uid!==operator)return;
@@ -5526,13 +5586,47 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  function andOneRequest(entry,command){
   return {...entry,command,match:current.id,period:window.p76Timing.periodKey(live)};
  }
+ function localAndOne(request){
+  const operator=getAuth(getApp()).currentUser?.uid;
+  const key=pendingPrefix+operator+':'+request.match+':'+request.id;
+  return {operator,key,job:JSON.parse(localStorage.getItem(key)||'null')};
+ }
+ function pendingDefenderFouls(team,id){
+  if(!fastPoints||!current?.id)return 0;
+  const operator=getAuth(getApp()).currentUser?.uid,prefix=pendingPrefix+operator+':'+current.id+':';
+  try{return Object.keys(localStorage).filter(key=>key.startsWith(prefix)).reduce((count,key)=>{
+   const job=JSON.parse(localStorage.getItem(key)||'null'),req=job?.andOne;
+   const receipt=live.p76ScoreReceipts?.[job?.eventId];
+   return count+Number(!!(req&&receipt&&!receipt.synced&&req.side!==team&&req.defender===id));
+  },0)}catch{return 0}
+ }
+ async function saveFastAndOne(request){
+  const {operator,key,job:prior}=localAndOne(request);
+  if(!operator)return false;
+  const at=window.p76MainClock.now();
+  let job=prior;
+  if(request.command==='create'&&!job){
+   const rival=request.side==='home'?'away':'home';
+   const shooter=Object.values(roster[request.side]?.players||{}).find(player=>player.id===request.shooter);
+   const defender=Object.values(roster[rival]?.players||{}).find(player=>player.id===request.defender);
+   if(!shooter||!defender||(Number(stats[request.side]?.[shooter.id]?.fouls)||0)+pendingDefenderFouls(request.side,shooter.id)>=5||
+    (Number(stats[rival]?.[defender.id]?.fouls)||0)+pendingDefenderFouls(rival,defender.id)>=5)return false;
+   job={fast:true,eventId:request.id,side:request.side,points:request.points,andOne:request,
+    player:{playerId:shooter.id,dorsal:String(shooter.number??''),context:{id:request.match,period:request.period,operator,at}}};
+  }
+  if(!job)return false;
+  if(request.command!=='create'&&!job.result)job.result={command:request.command,resultId:request.resultId,at};
+  localStorage.setItem(key,JSON.stringify(job));
+  return window.p76FastAndOne(job);
+ }
  async function saveAndOne(request,status=quickStatus){
   if(saving)return false;
   saving=true;
   const stopStatus=sendStatus(status,'Guardando jugada…');
   refreshQuick(activeRegistration());
   try{
-   const saved=await window.p76AndOne(request);
+   const useFast=fastPoints&&(request.command==='create'||!!localAndOne(request).job);
+   const saved=await (useFast?saveFastAndOne(request):window.p76AndOne(request));
    status.textContent=saved?'Jugada actualizada.':'Firebase no confirmó la jugada. Revisa el período, el tiempo fuera o las faltas de la defensora.';
    if(saved)quickStatus.textContent='Jugada actualizada.';
    return saved;
@@ -5561,7 +5655,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  };
  free.onclick=event=>{
   const command=event.target.closest('[data-result]')?.dataset.result;
-  if(command&&live.p76AndOnePending)void saveAndOne(andOneRequest({...live.p76AndOnePending,resultId:crypto.randomUUID()},command));
+  if(command&&live.p76AndOnePending&&(!live.p76AndOnePending.fast||fastPoints))void saveAndOne(andOneRequest({...live.p76AndOnePending,resultId:crypto.randomUUID()},command));
  };
  const undoDialog=document.createElement('dialog');
  undoDialog.className='p76-and-one-dialog';
@@ -5656,13 +5750,13 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
    const teamFouls=Number(live[teamSide+'Fouls'])||0;
    if(teamFouls>=5)notices.push(name+' · '+teamFouls+' faltas de equipo · En penalización');
    for(const player of Object.values(roster[teamSide]?.players||{})){
-    const count=Number(stats[teamSide]?.[player.id]?.fouls)||0;
+    const count=(Number(stats[teamSide]?.[player.id]?.fouls)||0)+pendingDefenderFouls(teamSide,player.id);
     if(count>=4)notices.push(name+' #'+player.number+' · '+count+' faltas · '+(count>=5?'Excluida: debe salir':'Una más y queda excluida'));
    }
   }
   const foulMessage=notices.join(' / ');
   if(foulAlerts.textContent!==foulMessage)foulAlerts.textContent=foulMessage;
-  const excluded=Number(stats[side]?.[quickPlayer]?.fouls)>=5;
+  const excluded=(Number(stats[side]?.[quickPlayer]?.fouls)||0)+pendingDefenderFouls(side,quickPlayer)>=5;
   const pending=live.p76AndOnePending;
   const pendingCount=pointQueue.filter(job=>job.player.context.id===current.id).length;
   const detailPending=Object.values(live.p76ScoreReceipts||{}).filter(receipt=>!receipt.synced).length;
@@ -5680,7 +5774,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   andOne.disabled=excluded||!quickPlayer||saving||processingPoints||!!pending||live.breakActive||live.p76PeriodClosed||!!live.shotClockPendingAt;
   free.hidden=!pending;
   if(pending)free.querySelector('strong').textContent=(current[pending.side+'Team']||'')+' · #'+pending.dorsal+' · 1 tiro libre pendiente';
-  for(const button of free.querySelectorAll('button'))button.disabled=saving;
+  for(const button of free.querySelectorAll('button'))button.disabled=saving||!!pending?.fast&&!fastPoints;
   if(processingPoints||detailPending||fastPoints&&Object.keys(live.p76ScoreReceipts||{}).length||last?.kind==='andOne'&&live.p76PeriodClosed)undo.disabled=true;
  }
  for(const button of teamButtons)button.onclick=()=>{
