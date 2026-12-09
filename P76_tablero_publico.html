@@ -164,7 +164,9 @@ function render(full=true){
  board.classList.toggle('p76-board-break',Boolean(view.breakActive));
  board.classList.toggle('p76-board-final',Boolean(view.final));
  board.classList.toggle('p76-timeout-warning',Boolean(view.warning));
- put('p76lmPeriod',view.label);
+ const published=view.final?.statistics;
+ put('p76lmPeriod',published&&!embedded?view.label+' · REB '+clamp(published.home?.rebounds)+'–'+clamp(published.away?.rebounds)+
+  ' · AS '+clamp(published.home?.assists)+'–'+clamp(published.away?.assists):view.label);
  const play=m.p76LastPlay;
  const showPlay=!embedded&&!view.final&&!view.breakActive&&m.p76ShowLastPlay===true&&play?.match&&play.match===m.p76PeriodMatchId&&!play.voided;
  $('p76PublicLastPlay').hidden=!showPlay;
