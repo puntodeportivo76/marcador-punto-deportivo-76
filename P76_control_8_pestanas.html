@@ -2032,15 +2032,28 @@ window.p76FlushFastPoints=async matchId=>{
   }
   if(!jobs.length)return true;
   jobs.sort((a,b)=>a.player.context.at-b.player.context.at);
-  for(const job of jobs)if(!await (job.andOne?window.p76FastAndOne(job):window.p76FastPoint(job)))return false;
+  for(const job of jobs)if(!job.play&&!await (job.andOne?window.p76FastAndOne(job):window.p76FastPoint(job)))return false;
   const {snapshot}=await runTransaction(ref(db),root=>{
    if(root===null)return null;
    if(authUser?.uid!==operator)return;
-   return applyFastDetails(root,jobs);
+   const scored=applyFastDetails(root,jobs.filter(job=>!job.play));
+   let changed=!!scored;
+   for(const job of jobs.filter(item=>item.play)){
+    const {id,period,at}=job.player.context;
+    const path=root.p76Jugadores?.estadisticas?.[id]?.[job.side]?.__team?.playEvents;
+    if(path?.[job.eventId])continue;
+    if(window.p76Timing.periodKey(root.marcador||{})!==period)continue;
+    const marker=root.marcador;
+    const shadow={...marker,clockRunning:false,clockRemainingMs:job.clockMs};
+    if(window.p76SavePlay({...root,marcador:shadow},id,job.eventId,job.play,at))changed=true;
+   }
+   return changed?root:undefined;
   },{applyLocally:false});
   let complete=true;
   for(const job of jobs){
-   if(snapshot.child('marcador/p76ScoreReceipts/'+job.eventId+'/synced').val()===true)localStorage.removeItem(prefix+job.eventId);
+   const saved=job.play?snapshot.child('p76Jugadores/estadisticas/'+matchId+'/'+job.side+'/__team/playEvents/'+job.eventId).exists():
+    snapshot.child('marcador/p76ScoreReceipts/'+job.eventId+'/synced').val()===true;
+   if(saved)localStorage.removeItem(prefix+job.eventId);
    else complete=false;
   }
   return complete;
@@ -2774,6 +2787,15 @@ async function finishMatch(administrative){
   showMatchNotice(administrative?'Cierre administrativo guardado.':'Partido finalizado.');
   await refresh().catch(console.warn);
   await p76UpdateDownloadState().catch(console.warn);
+  const review=document.createElement('dialog');
+  review.id='p76ReviewFinishedStats';
+  review.innerHTML='<h2>Partido finalizado</h2><p>El resultado y la crónica quedaron guardados.</p><button type="button">Revisar estadísticas</button> <button type="button">Guardar para después</button>';
+  $('remotePanel').append(review);
+  const [open,later]=review.querySelectorAll('button');
+  open.onclick=()=>{review.close();document.querySelector('#p76Tabs [data-tab="8"]')?.click()};
+  later.onclick=()=>review.close();
+  review.addEventListener('close',()=>review.remove(),{once:true});
+  review.showModal();
  }catch(error){console.error(error);showMatchNotice('No se pudo finalizar el partido.',true);}
  finally{matchActionBusy=false;}
 }
@@ -3119,11 +3141,15 @@ $('p76PauseAll').onclick=async()=>{
  try{
   const wasRunning=!!p76ShotData.clockRunning;
   const now=window.p76MainClock.now();
-  await runTransaction(p76ShotGameRef,latest=>{
+  const started=performance.now();
+  const result=await runTransaction(p76ShotGameRef,latest=>{
    const patch=window.p76MainClock.pauseAllPatch(latest,now,wasRunning);
    const label=wasRunning?'Reloj en pausa':latest?.p76FirstClockStarted?'Reloj reanudado':'Reloj iniciado';
    return window.p76ChronicleEvent(latest,patch,'clock_'+(wasRunning?'pause_':'start_')+now,label,now);
   },{applyLocally:false});
+  const seconds=(performance.now()-started)/1000;
+  window.p76Log?.(!result.committed?'error':seconds>2?'warn':'info','Relojes',
+   (wasRunning?'Pausa':'Inicio o reanudación')+' · '+(result.committed?'Firebase confirmó en ':'sin confirmar tras ')+seconds.toFixed(2)+' s');
  }catch(e){alert('No se pudo pausar/reanudar: '+e.message)}finally{p76PauseAllBusy=false;btn.disabled=false}
 };
 onValue(p76ShotGameRef,snap=>{const d=snap.val()||{};p76ShotData=d;renderPossession(d);const btn=$('p76PauseAll');if(btn){const paused=!d.clockRunning;btn.textContent=paused?(d.p76FirstClockStarted===false?'▶ INICIAR RELOJ':'▶ REANUDAR TODO'):'⏸ PAUSAR TODO';btn.classList.toggle('p76-paused',paused);btn.setAttribute('aria-pressed',String(paused));}});
@@ -5500,6 +5526,19 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  const pendingPrefix='pd76-puntos:';
  let processingPoints=false;
  const pointKey=job=>pendingPrefix+job.player.context.operator+':'+job.player.context.id+':'+job.eventId;
+ function saveLocalPlay(input,id,period,key,at,status){
+  if(input.kind==='sub'&&(live.clockRunning||!input.outId||input.outId===input.playerId)){
+   status.textContent='Pausa el reloj y selecciona dos jugadoras distintas.';
+   return false;
+  }
+  const job={fast:true,eventId:key,side:input.side,play:input,clockMs:window.p76MainClock.remaining(live,at),
+   player:{context:{id,period,at,operator:input.operator}}};
+  try{localStorage.setItem(pointKey(job),JSON.stringify(job))}
+  catch{status.textContent='No se pudo guardar la jugada en el dispositivo.';return false}
+  status.textContent='Jugada guardada en el dispositivo.';
+  refreshQuick(activeRegistration());
+  return true;
+ }
  function restorePoints(){
   const operator=getAuth(getApp()).currentUser?.uid;
   if(!operator||!current?.started||processingPoints)return;
@@ -5760,8 +5799,11 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   const pending=live.p76AndOnePending;
   const pendingCount=pointQueue.filter(job=>job.player.context.id===current.id).length;
   const detailPending=Object.values(live.p76ScoreReceipts||{}).filter(receipt=>!receipt.synced).length;
-  retryPoints.hidden=(!pendingCount&&!detailPending)||processingPoints;
-  retryPoints.textContent='Sincronizar jugadas pendientes ('+(pendingCount+detailPending)+')';
+  const prefix=pendingPrefix+getAuth(getApp()).currentUser?.uid+':'+current.id+':';
+  let localCount=0;
+  try{localCount=Object.keys(localStorage).filter(key=>key.startsWith(prefix)).length}catch{}
+  retryPoints.hidden=(!localCount&&!pendingCount&&!detailPending)||processingPoints;
+  retryPoints.textContent='Sincronizar jugadas pendientes ('+Math.max(localCount,pendingCount,detailPending)+')';
   const stateMsg=saving?'':pending?'Resuelve el tiro libre pendiente para volver a registrar jugadas.':
    live.p76PeriodClosed?'Período cerrado. Continúa desde Partido.':
    live.breakActive?'Descanso en curso. Registro se habilita al terminar.':
@@ -5889,6 +5931,10 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
    return;
   }
   if(processingPoints)return;
+  if(fastPoints&&Object.hasOwn(window.p76PlayLabels,input.kind)){
+   saveLocalPlay(input,id,period,key,at,quickStatus);
+   return;
+  }
   const isFoul=['personal','technical','unsportsmanlike','disqualifying'].includes(input.kind);
   saving=true;
   let stopStatus=()=>{};
@@ -5919,6 +5965,11 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   input.operator=operator;input.note=input.note.trim();
   const at=window.p76MainClock.now();
   const submit=form.querySelector('[type=submit]'),status=form.querySelector('[role=status]');
+  if(fastPoints){
+   saving=false;
+   if(saveLocalPlay(input,id,period,key,at,status))dialog.close();
+   return;
+  }
   submit.disabled=true;
   const stopStatus=sendStatus(status,'Guardando jugada…');
   try{
@@ -6158,6 +6209,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
 .p76-chronicle-action:is([data-action="undo"],[data-action="operation"]){background:#343b44}
 </style>
 <style>
+.#p76ReviewFinishedStats{max-width:90vw;background:#071827;color:white;border:1px solid #ff6500;border-radius:8px;padding:12px}
 .p76-and-one-dialog{background:#14283c;color:#fff;border:1px solid #ff8500;border-radius:9px;max-width:calc(100vw - 32px)}
 .p76-and-one-dialog label{display:grid;gap:3px;margin:8px 0}
 .p76-and-one-dialog button,.p76-and-one-dialog select{min-height:40px}
