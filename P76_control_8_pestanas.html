@@ -1711,11 +1711,11 @@ async function registerCollectiveFoul(side,quick){
   const type=picker.value,staff=staffFoul(type),special=isSpecialFoul(type);
   $("p76FoulTitle").textContent=(special?"Falta especial":"Falta")+" · "+(side==="home"?"Local":"Visita");
   $("p76FoulPlayer").textContent=staff?(type==="bench"?"Entrenador principal · cargo de banca (B)":"Entrenador principal · conducta propia (C)"):playerLabel;
-  $("p76FoulGuide").textContent=staff?"Cargo al entrenador. Confirma la sanción arbitral.":special&&!playerId?"Selecciona una jugadora antes de registrar.":foulGuidance(state,side,type);
+  $("p76FoulGuide").textContent=staff?"Cargo al entrenador. Confirma la sanción arbitral.":(quick||special)&&!playerId?"Selecciona una jugadora antes de registrar.":foulGuidance(state,side,type);
   if(profile==="fiba2026"&&(type==="technical"||staff)){
    $("p76FoulGuide").textContent+=" FIBA · 1 tiro libre al rival. Confirma el fallo.";
   }
-  $("p76FoulConfirm").disabled=special&&!staff&&!playerId;
+  $("p76FoulConfirm").disabled=(!!quick||special)&&!staff&&!playerId;
   penalty.required=special||!!playerId;
  };
  picker.onchange();
@@ -1723,8 +1723,9 @@ async function registerCollectiveFoul(side,quick){
  foulDialog.showModal();
  const accepted=await new Promise(resolve=>foulDialog.addEventListener("close",()=>resolve(foulDialog.returnValue==="confirm"),{once:true}));
  if(!accepted||!authUser||!matchesAction(state,matchId,requestedPeriod))return false;
- quick?.onSaving?.();
  const staff=staffFoul(picker.value);
+ if(quick&&!staff&&!playerId)return false;
+ quick?.onSaving?.();
  const captured={type:picker.value,penalty:penalty.value,profile,period:state.q, overtime:Number(state.overtimeNumber)||0,
   clockMs:mainClockMs(state),recordedAt:clockNow(),operator:authUser.uid};
  const eventId=push(ref(db,"p76Jugadores")).key;
@@ -5835,7 +5836,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
    !quickPlayer?'':window.p76MainClock.remaining(live)===0?'Reloj en 00:00. Revisa las jugadas pendientes antes de cerrar el período.':'';
   if(registerState.textContent!==stateMsg)registerState.textContent=stateMsg;
   for(const button of actions.querySelectorAll('[data-kind]'))
-   button.disabled=excluded||!quickPlayer||saving||live.breakActive||live.p76PeriodClosed||!!pending||
+   button.disabled=(button.dataset.kind!=='personal'&&(excluded||!quickPlayer))||saving||live.breakActive||live.p76PeriodClosed||!!pending||
     (isPoints(button.dataset.kind)?pointQueue.length>=20:processingPoints);
   andOne.disabled=excluded||!quickPlayer||saving||processingPoints||!!pending||live.breakActive||live.p76PeriodClosed||!!live.shotClockPendingAt;
   free.hidden=!pending;
@@ -5926,12 +5927,13 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  actions.onclick=async event=>{
   const button=event.target.closest('button[data-kind]');
   const operator=getAuth(getApp()).currentUser?.uid;
-  if(!button||button.disabled||saving||!quickPlayer||!operator||!activeRegistration())return;
+  if(!button||button.disabled||saving||!operator||!activeRegistration())return;
   const id=current.id,period=window.p76Timing.periodKey(live),key=crypto.randomUUID(),at=window.p76MainClock.now();
-  const input={kind:button.dataset.kind,side:quickSide,playerId:quickPlayer,operator};
-  const person=Object.values(roster[input.side]?.players||{}).find(player=>player.id===input.playerId);
-  if(!person)return;
-  const quickInput={playerId:input.playerId,dorsal:String(person.number??''),name:person.name,type:input.kind};
+  const excluded=(Number(stats[quickSide]?.[quickPlayer]?.fouls)||0)+pendingDefenderFouls(quickSide,quickPlayer)>=5;
+  const person=excluded?null:Object.values(roster[quickSide]?.players||{}).find(player=>player.id===quickPlayer);
+  if(!person&&button.dataset.kind!=='personal')return;
+  const input={kind:button.dataset.kind,side:quickSide,playerId:person?.id||'',operator};
+  const quickInput={playerId:input.playerId,dorsal:String(person?.number??''),name:person?.name||'',type:input.kind};
   if(isPoints(input.kind)){
    const job={eventId:key,fast:fastPoints,side:input.side,points:Number(input.kind),player:{...quickInput,context:{id,period,operator,at}}};
    try{localStorage.setItem(pointKey(job),JSON.stringify(job))}
