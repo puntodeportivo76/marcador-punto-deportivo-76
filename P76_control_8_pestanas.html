@@ -1742,7 +1742,9 @@ async function registerCollectiveFoul(side,quick){
     const staffStats=group.__staff??={};
     const code=captured.type==="bench"?"B":"C";
     staffStats[code]=(Number(staffStats[code])||0)+1;
-    (staffStats.foulEvents??={})[eventId]={...captured,code,side,responsible:"headCoach"};
+    const coach=players.nominas?.[matchId]?.[side]?.headCoach;
+    (staffStats.foulEvents??={})[eventId]={...captured,code,side,responsible:"headCoach",
+     ...(coach?.id&&coach?.name?{coachId:coach.id,coachName:coach.name}:{})};
     if(quick)window.p76SetLastPlay(game,{id:eventId,kind:'foul',side,label:officialFoulCatalog[captured.type]},captured.recordedAt);
     return root;
    }
@@ -2292,7 +2294,7 @@ if(control){
     const event=entry.event;
     const team=entry.side==="home"?"Local":"Visita";
     const player=Object.values(roster[entry.side]?.players||{}).find(p=>p.id===event.playerId);
-    const who=player?player.name:entry.owner==="__staff"?"Entrenador":"Sin jugadora";
+    const who=player?player.name:entry.owner==="__staff"?(entry.event.coachName||"Entrenador"):"Sin jugadora";
     const label=entry.kind==="score"?event.points+" pts":officialFoulCatalog[event.type]||"Falta";
     const period=entry.kind==="score"?event.period:event.period==="EX"?"OT"+event.overtime:"Q"+event.period;
     return new Option(period+" · "+fmt(Math.ceil((event.clockMs||0)/1000))+" · "+team+" · "+label+" · "+who,String(index));
@@ -2472,7 +2474,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let v6Selected=0;
 $('v6Prev').onclick=()=>{v6Selected=Math.max(0,v6Selected-1);render()};
 $('v6Next').onclick=()=>{v6Selected=Math.min(players.length-1,v6Selected+1);render()};
+const coachInput=document.createElement('input');
+coachInput.type='text';coachInput.maxLength=100;coachInput.setAttribute('aria-label','Entrenador principal');
+const coachLabel=document.createElement('label');coachLabel.append('Entrenador principal ',coachInput);
+$('p76PlayerStatus').before(coachLabel);
+let rosterCoach=null;
 function render(){
+ coachLabel.hidden=catalogOnly;
+ coachInput.disabled=locked||!user;
  const roster=$('p76Roster');roster.innerHTML='';
  players.forEach((p,i)=>{
  const stat=savedStats[p.id]||{};const box=document.createElement('div');box.className='p76-player';
@@ -2500,6 +2509,7 @@ async function refresh(){
  side=catalogOnly?'home':selection;
  gender=selectedGender();category=$('p76Category').value.trim()||'U13';
  teamName=catalogOnly?selection.slice(8):(side==='home'?game.homeName:game.awayName)||side.toUpperCase();
+ coachInput.disabled=true;
  if(catalogOnly){
   const catalog=await get(catalogRef());
   if(request!==rosterLoad)return;
@@ -2515,6 +2525,8 @@ async function refresh(){
  if(request!==rosterLoad)return;
  const roster=r.val();locked=matchStarted||!!roster?.locked;
  const matches=roster?.team===teamName&&roster.category===category&&(roster.gender||'femenino')===gender;
+ rosterCoach=matches?roster.headCoach||null:null;
+ coachInput.value=rosterCoach?.name||'';
  players=uniqueRoster(matches&&Array.isArray(roster.players)?roster.players:Object.values(c.val()||{})).slice(0,12).map(player=>({...player}));
  rosterReady=request;
  savedStats=st.val()||{};synced=sy.val()||{points:0,fouls:0};
@@ -2528,6 +2540,8 @@ $('p76AddPlayer').onclick=()=>{if(!locked&&players.length<12){players.push({id:'
 $('p76SaveRoster').onclick=async()=>{
  if(!user||locked||catalogOnly||!rosterReady||rosterReady!==rosterLoad)return;
  const request=rosterLoad;
+ const coachName=coachInput.value.trim();
+ const headCoach=coachName?{id:rosterCoach?.name===coachName&&rosterCoach.id?rosterCoach.id:crypto.randomUUID(),name:coachName}:null;
  const list=players.map(p=>({...p,name:p.name.trim(),number:p.number.trim()}));
  if(uniqueRoster(list).length!==list.length){status('Completa la nómina con nombres y dorsales únicos.');return}
  if(list.length>12){alert('Máximo 12 jugadores.');return}
@@ -2550,7 +2564,7 @@ $('p76SaveRoster').onclick=async()=>{
   player.id=existing.id;
  }
  const updates={};list.forEach(p=>{updates[`p76Jugadores/catalogos/${clubKey()}/${catKey()}/${p.id}`]={id:p.id,name:p.name,number:p.number,club:teamName,category,gender}});
- updates[`p76Jugadores/nominas/${matchId}/${side}`]={team:teamName,category,gender,players:list,locked:false};await update(ref(db),updates);status('Nómina y catálogo guardados en Firebase.');await refresh();await v5LoadPlayers().catch(console.warn);
+ updates[`p76Jugadores/nominas/${matchId}/${side}`]={team:teamName,category,gender,players:list,locked:false,...(headCoach?{headCoach}:{})};await update(ref(db),updates);status('Nómina y catálogo guardados en Firebase.');await refresh();await v5LoadPlayers().catch(console.warn);
  }catch(e){status('Error al guardar: '+e.message)}
 };
 $('p76Export').onclick=()=>{const csv='equipo,categoria,numero,nombre\n'+players.map(p=>[teamName,category,p.number,p.name].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='P76_plantilla_jugadores.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
@@ -2646,7 +2660,7 @@ async function p76PrepareMatch(testMode=false){
    if(testMode)return {team:name,category:currentCategory,gender:matchGender,players:p76TestRoster(name),source:'prueba'};
    const saved=Array.isArray(roster?.players)&&roster.team===name&&roster.category===currentCategory&&(roster.gender||'femenino')===matchGender;
    return {team:name,category:currentCategory,gender:matchGender,
-    players:eligiblePlayers(saved?roster.players:Object.values(catalog||{})),source:saved?'nomina':'catalogo'};
+    players:eligiblePlayers(saved?roster.players:Object.values(catalog||{})),...(saved&&roster.headCoach?.id&&roster.headCoach?.name?{headCoach:roster.headCoach}:{}),source:saved?'nomina':'catalogo'};
   };
   const catalogKey=name=>[slug(name),rosterCategoryKey(currentCategory,matchGender)];
   const loadTeam=async(which,name)=>{
@@ -5460,7 +5474,7 @@ window.p76ChronicleRows=function(match,operations,stats,roster){
        :'Corrección '+event.before+' → '+event.after+' · '+event.reason;
       const cancelled=kind==='play'&&event.voidedAt||kind==='score'&&record.historyCorrections?.[eventId]?.after===0||kind==='foul'&&event.correctedAt;
       const action=kind==='score'?String(event.points):kind==='foul'?event.type||'personal':kind==='correction'?'undo':event.kind;
-      events.push({side,period,kind,action,ms:event.clockMs,at:event.recordedAt,label:label+(cancelled?' · Anulada':''),player:player?.name||event.name||(event.dorsal!=null?'#'+event.dorsal:''),score:event.score,note:event.note,operator:event.operator});
+      events.push({side,period,kind,action,ms:event.clockMs,at:event.recordedAt,label:label+(cancelled?' · Anulada':''),player:player?.name||event.coachName||event.name||(event.dorsal!=null?'#'+event.dorsal:''),score:event.score,note:event.note,operator:event.operator});
      }
     }
    }
