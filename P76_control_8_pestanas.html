@@ -2,6 +2,15 @@
 
 <html lang="es">
 <head>
+<script>
+(function(){
+ const key=name=>String(name||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[-\s]+/g,' ');
+ const excluded=new Set(['LOCAL','VISITA','P LOCAL','P VISITA','PRUEBA LOCAL','PRUEBA VISITA']);
+ const labels=new Map([['TEJONES PENAFLOR','TEJONES'],['TALENTO HUMANO','TALENTO'],['ESTRELLAS ORION','ORION'],['ESTRELLA DE ORION','ORION'],['ESTRELLAS DE ORION','ORION']]);
+ window.p76ListedClub=name=>Boolean(key(name))&&!excluded.has(key(name))&&String(name).trim().normalize("NFC").toUpperCase()!=="ORI\u00D3N";
+ window.p76ClubLabel=name=>labels.get(key(name))||name;
+})();
+</script><link rel="icon" href="data:,">
 <script id="p76-control-diagnostics">
 if(new URLSearchParams(location.search).get('view')!=='scoreboard'){
  const entries=[];
@@ -909,7 +918,7 @@ html.p76OverlayMode body{min-height:0!important}
 /* One horizontal row below the editable player */
 .v6rosterlayout{grid-template-columns:minmax(0,29%) minmax(0,71%)!important}
 .v6rosterright{display:flex;flex-direction:column;gap:4px}
-.v7rosteractions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:5px;width:100%}
+.v7rosteractions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:5px;width:100%}
 .v7rosteractions .p76-grid-two{display:contents!important}
 .v7rosteractions .p76-extra-btn{display:flex;align-items:center;justify-content:center;text-align:center;min-width:0!important;min-height:35px!important;padding:4px 2px!important;font-size:clamp(8px,1.1vw,10px)!important;line-height:1.12!important;white-space:normal!important;overflow-wrap:anywhere}
 .v7rosteractions label.p76-extra-btn{cursor:pointer}
@@ -932,7 +941,7 @@ html:not(.p76OverlayMode) #controls{margin:0 auto!important;max-width:100%!impor
 #p76Tabs{margin:0 0 3px!important;padding:2px 0!important;gap:3px!important}
 #p76Tabs button{padding:5px 2px!important;min-height:28px!important;font-size:10px!important}
 .p76-tabpanel[data-panel="6"] .v6rosterlayout{grid-template-columns:minmax(0,28%) minmax(0,72%)!important;gap:5px!important}
-.p76-tabpanel[data-panel="6"] .v7rosteractions{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:3px!important}
+.p76-tabpanel[data-panel="6"] .v7rosteractions{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:3px!important}
 .p76-tabpanel[data-panel="6"] .v7rosteractions .p76-extra-btn{font-size:9px!important;min-height:30px!important;padding:3px 1px!important}
 .v8-mini-board{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(34px,.5fr) minmax(66px,.9fr) minmax(34px,.5fr) minmax(0,1.5fr);align-items:stretch;min-height:84px;background:linear-gradient(180deg,#0c1d30,#04101e);border:2px solid #ff6500;border-radius:9px;padding:4px;gap:3px;color:#fff;overflow:hidden}
 .v8-team{position:relative;min-width:0;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:3px 2px}
@@ -1686,55 +1695,10 @@ const officialFoulCatalog={
 const foulCatalogs={fiba2026:officialFoulCatalog,custom:officialFoulCatalog};
 const staffFoul=type=>type==="bench"||type==="coach";
 function isSpecialFoul(type){return type!=="personal"&&type!=="shooting";}
-let foulDialog;
-async function registerCollectiveFoul(side,quick){
- if(!authUser||!state.p76PeriodMatchId||foulDialog?.open)return false;
- const matchId=state.p76PeriodMatchId;
- const profile=state.p76MatchTiming?.profile==="fiba2026"?"fiba2026":"custom";
- const select=$(side==="home"?"v5HomePlayer":"v5AwayPlayer");
- const playerId=quick?.playerId??(select?.dataset.match===matchId?select.value:"");
- const requestedPeriod=periodKey(state);
- if(!foulDialog){
-  foulDialog=document.createElement("dialog");
-  foulDialog.id="p76FoulDialog";
-  foulDialog.setAttribute("aria-labelledby","p76FoulTitle");
-  foulDialog.innerHTML='<form method="dialog"><h2 id="p76FoulTitle"></h2><label>Responsable <strong id="p76FoulPlayer"></strong></label><label>Tipo de falta <select id="p76FoulType"></select></label><label>Sanción <select id="p76FoulPenalty" required><option value="">Selecciona la decisión arbitral</option><option value="throwIn">Saque rival</option><option value="one">1 tiro libre</option><option value="two">2 tiros libres</option><option value="three">3 tiros libres</option><option value="oneAndThrow">1 tiro libre y saque</option><option value="twoAndThrow">2 tiros libres y saque</option><option value="threeAndThrow">3 tiros libres y saque</option><option value="offset">Sanciones compensadas</option><option value="other">Otra decisión arbitral</option></select></label><p id="p76FoulGuide"></p><div class="p76-dialog-actions"><button value="cancel" formnovalidate autofocus>Cancelar</button><button id="p76FoulConfirm" value="confirm">Registrar</button></div></form>';
-  $("remotePanel").append(foulDialog);
- }
- const picker=$("p76FoulType");
- picker.replaceChildren(...Object.entries(foulCatalogs[profile]).map(([value,label])=>new Option(label,value)));
- const playerLabel=quick?.name||(playerId?select.selectedOptions[0].textContent:"Sin jugadora");
- if(quick?.type)picker.value=quick.type;
- const penalty=$("p76FoulPenalty");
- penalty.value="";
- picker.onchange=()=>{
-  const type=picker.value,staff=staffFoul(type),special=isSpecialFoul(type);
-  $("p76FoulTitle").textContent=(special?"Falta especial":"Falta")+" · "+(side==="home"?"Local":"Visita");
-  $("p76FoulPlayer").textContent=staff?(type==="bench"?"Entrenador principal · cargo de banca (B)":"Entrenador principal · conducta propia (C)"):playerLabel;
-  $("p76FoulGuide").textContent=staff?"Cargo al entrenador. Confirma la sanción arbitral.":(quick||special)&&!playerId?"Selecciona una jugadora antes de registrar.":foulGuidance(state,side,type);
-  if(profile==="fiba2026"&&(type==="technical"||staff)){
-   $("p76FoulGuide").textContent+=" FIBA · 1 tiro libre al rival. Confirma el fallo.";
-  }
-  $("p76FoulConfirm").disabled=(!!quick||special)&&!staff&&!playerId;
-  penalty.required=special||!!playerId;
- };
- picker.onchange();
- foulDialog.returnValue="";
- foulDialog.showModal();
- const accepted=await new Promise(resolve=>foulDialog.addEventListener("close",()=>resolve(foulDialog.returnValue==="confirm"),{once:true}));
- if(!accepted||!authUser||!matchesAction(state,matchId,requestedPeriod))return false;
- const staff=staffFoul(picker.value);
- if(quick&&!staff&&!playerId)return false;
- quick?.onSaving?.();
- const captured={type:picker.value,penalty:penalty.value,profile,period:state.q, overtime:Number(state.overtimeNumber)||0,
-  clockMs:mainClockMs(state),recordedAt:clockNow(),operator:authUser.uid};
- const eventId=push(ref(db,"p76Jugadores")).key;
- try{
-  const result=await runTransaction(ref(db),root=>{
-   if(root===null)return null;
+function applyRegisteredFoul(root,matchId,side,eventId,captured,playerId,staff,quick){
    const game=root?.marcador,players=root?.p76Jugadores;
    const period=periodKey({q:captured.period,overtimeNumber:captured.overtime});
-   if(players?.estadisticas?.[matchId]?.[side]?.__team?.scoreEvents?.[eventId])return true;
+   if(players?.estadisticas?.[matchId]?.[side]?.__team?.scoreEvents?.[eventId])return root;
    if(!matchesAction(game,matchId,period)||players?.partidoActual?.id!==matchId||game.breakActive||game.p76PeriodClosed||game.p76AndOnePending)return;
    if(staff){
     const all=players.estadisticas??={};
@@ -1770,7 +1734,142 @@ async function registerCollectiveFoul(side,quick){
    game[side+"Fouls"]=collectiveCount(game,side)+1;
    if(quick)window.p76SetLastPlay(game,{id:eventId,kind:'foul',side,dorsal:quick.dorsal,label:officialFoulCatalog[captured.type]},captured.recordedAt);
    return root;
+}
+
+const fpShots=value=>({one:1,two:2,three:3,oneAndThrow:1,twoAndThrow:2,threeAndThrow:3}[value]||0);
+const fpPrefix=(operator,id)=>'pd76-fp:'+operator+':'+id+':';
+const fpKey=job=>fpPrefix(job.captured.operator,job.matchId)+job.eventId;
+const fpJobs=(operator,id)=>Object.keys(localStorage).filter(key=>key.startsWith(fpPrefix(operator,id)))
+ .map(key=>JSON.parse(localStorage.getItem(key))).sort((a,b)=>a.captured.recordedAt-b.captured.recordedAt);
+function applyQueuedFoul(root,job){
+ const {matchId,side,eventId,captured,playerId,staff,shooter,results}=job;
+ const game=root.marcador,players=root.p76Jugadores;
+ const path=players?.estadisticas?.[matchId]?.[side]?.[staff?'__staff':playerId||'__team']?.foulEvents;
+ if(path?.[eventId])return root;
+ if(results.length!==fpShots(captured.penalty))return;
+ const rival=side==='home'?'away':'home';
+ if(results.length&&!Object.values(players?.nominas?.[matchId]?.[rival]?.players||{}).some(p=>p.id===shooter?.id))return;
+ if(!applyRegisteredFoul(root,matchId,side,eventId,captured,playerId,staff,{dorsal:job.dorsal}))return;
+ if(results.length){
+  const match=players.estadisticas[matchId],team=match[rival]??={},ledger=team.__team??={};
+  const stat=team[shooter.id]??={};
+  results.forEach((made,index)=>{
+   const details={playerId:shooter.id,name:shooter.name,period:periodKey({q:captured.period,overtimeNumber:captured.overtime}),
+    clockMs:captured.clockMs,recordedAt:captured.recordedAt+index+1,operator:captured.operator,foulId:eventId};
+   if(made){
+    stat.ft=(Number(stat.ft)||0)+1;
+    game[rival+'Score']=(Number(game[rival+'Score'])||0)+1;
+    (ledger.scoreEvents??={})[eventId+'_'+index]={...details,side:rival,points:1};
+   }else (ledger.playEvents??={})[eventId+'_'+index]={...details,kind:'ftMiss'};
+  });
+ }
+ return root;
+}
+const fpSyncs=new Map();
+function flushFp(matchId){
+ const operator=authUser?.uid;
+ if(!operator)return Promise.resolve(false);
+ const key=fpPrefix(operator,matchId);
+ if(fpSyncs.has(key))return fpSyncs.get(key).then(()=>flushFp(matchId));
+ const promise=(async()=>{
+  try{
+   const jobs=fpJobs(operator,matchId),ready=jobs.filter(job=>job.results.length===fpShots(job.captured.penalty));
+   if(!ready.length)return jobs.length===0;
+   const {snapshot}=await runTransaction(ref(db),root=>{
+    if(root===null)return null;
+    if(authUser?.uid!==operator)return;
+    let changed=false;
+    for(const job of ready){if(applyQueuedFoul(root,job))changed=true;else break;}
+    return changed?root:undefined;
+   },{applyLocally:false});
+   for(const job of ready){
+    const owner=job.staff?'__staff':job.playerId||'__team';
+    if(snapshot.child(['p76Jugadores','estadisticas',matchId,job.side,owner,'foulEvents',job.eventId].join('/')).exists())localStorage.removeItem(fpKey(job));
+   }
+   return !fpJobs(operator,matchId).length;
+  }catch(error){console.error('PD76 cola FP',error);return false;}
+ })().finally(()=>fpSyncs.delete(key));
+ fpSyncs.set(key,promise);
+ return promise;
+}
+window.p76PendingFp=(id)=>{
+ try{return authUser?fpJobs(authUser.uid,id):[];}catch{return [];}
+};
+window.p76FlushFp=flushFp;
+window.p76ResolveFp=(job,made)=>{
+ try{
+  const current=JSON.parse(localStorage.getItem(fpKey(job))||'null');
+  if(!current||current.captured.operator!==authUser?.uid||current.results.length>=fpShots(current.captured.penalty))return false;
+  current.results.push(made);
+  localStorage.setItem(fpKey(current),JSON.stringify(current));
+  return true;
+ }catch{return false;}
+};
+
+let foulDialog;
+async function registerCollectiveFoul(side,quick){
+ if(!authUser||!state.p76PeriodMatchId||foulDialog?.open)return false;
+ const matchId=state.p76PeriodMatchId;
+ const profile=state.p76MatchTiming?.profile==="fiba2026"?"fiba2026":"custom";
+ const select=$(side==="home"?"v5HomePlayer":"v5AwayPlayer");
+ const playerId=quick?.playerId??(select?.dataset.match===matchId?select.value:"");
+ const requestedPeriod=periodKey(state);
+ if(!foulDialog){
+  foulDialog=document.createElement("dialog");
+  foulDialog.id="p76FoulDialog";
+  foulDialog.setAttribute("aria-labelledby","p76FoulTitle");
+  foulDialog.innerHTML='<form method="dialog"><h2 id="p76FoulTitle"></h2><label>Responsable <strong id="p76FoulPlayer"></strong></label><label>Tipo de falta <select id="p76FoulType"></select></label><label>Sanción <select id="p76FoulPenalty" required><option value="">Selecciona la decisión arbitral</option><option value="throwIn">Saque rival</option><option value="one">1 tiro libre</option><option value="two">2 tiros libres</option><option value="three">3 tiros libres</option><option value="oneAndThrow">1 tiro libre y saque</option><option value="twoAndThrow">2 tiros libres y saque</option><option value="threeAndThrow">3 tiros libres y saque</option><option value="offset">Sanciones compensadas</option><option value="other">Otra decisión arbitral</option></select></label><label id="p76FpShooter" hidden>Lanzadora <select></select></label><p id="p76FoulGuide"></p><div class="p76-dialog-actions"><button value="cancel" formnovalidate autofocus>Cancelar</button><button id="p76FoulConfirm" value="confirm">Registrar</button></div></form>';
+  $("remotePanel").append(foulDialog);
+ }
+ const picker=$("p76FoulType");
+ picker.replaceChildren(...Object.entries(foulCatalogs[profile]).map(([value,label])=>new Option(label,value)));
+ const playerLabel=quick?.name||(playerId?select.selectedOptions[0].textContent:"Sin jugadora");
+ if(quick?.type)picker.value=quick.type;
+ const penalty=$("p76FoulPenalty");
+ penalty.value="";
+ const shooterField=$("p76FpShooter"),shooter=shooterField.querySelector("select");
+ const candidates=quick?.shooters||[];
+ shooter.replaceChildren(new Option("Selecciona lanzadora",""),...candidates.map(p=>new Option("#"+p.number+" · "+p.name,p.id)));
+ penalty.onchange=()=>{shooterField.hidden=!quick||!fpShots(penalty.value);shooter.required=!shooterField.hidden;};
+ penalty.onchange();
+ picker.onchange=()=>{
+  const type=picker.value,staff=staffFoul(type),special=isSpecialFoul(type);
+  $("p76FoulTitle").textContent=(special?"Falta especial":"Falta")+" · "+(side==="home"?"Local":"Visita");
+  $("p76FoulPlayer").textContent=staff?(type==="bench"?"Entrenador principal · cargo de banca (B)":"Entrenador principal · conducta propia (C)"):playerLabel;
+  $("p76FoulGuide").textContent=staff?"Cargo al entrenador. Confirma la sanción arbitral.":(quick||special)&&!playerId?"Selecciona una jugadora antes de registrar.":foulGuidance(state,side,type);
+  if(profile==="fiba2026"&&(type==="technical"||staff)){
+   $("p76FoulGuide").textContent+=" FIBA · 1 tiro libre al rival. Confirma el fallo.";
+  }
+  $("p76FoulConfirm").disabled=(!!quick||special)&&!staff&&!playerId;
+  penalty.required=special||!!playerId;
+ };
+ picker.onchange();
+ foulDialog.returnValue="";
+ foulDialog.showModal();
+ const accepted=await new Promise(resolve=>foulDialog.addEventListener("close",()=>resolve(foulDialog.returnValue==="confirm"),{once:true}));
+ if(!accepted||!authUser||!matchesAction(state,matchId,requestedPeriod))return false;
+ const staff=staffFoul(picker.value);
+ if(quick&&!staff&&!playerId)return false;
+ quick?.onSaving?.();
+ const captured={type:picker.value,penalty:penalty.value,profile,period:state.q, overtime:Number(state.overtimeNumber)||0,
+  clockMs:mainClockMs(state),recordedAt:clockNow(),operator:authUser.uid};
+ const eventId=push(ref(db,"p76Jugadores")).key;
+ if(quick&&eventId){
+  const selected=candidates.find(p=>p.id===shooter.value);
+  if(fpShots(captured.penalty)&&!selected)return false;
+  const job={matchId,side,eventId,captured,playerId,staff,dorsal:quick.dorsal||"",shooter:selected||null,results:[]};
+  try{localStorage.setItem(fpKey(job),JSON.stringify(job));}catch{return false;}
+  return "local";
+ }
+ const fpStarted=performance.now();let fpAttempts=0;
+ try{
+  const result=await runTransaction(ref(db),root=>{
+   fpAttempts++;
+   if(root===null)return null;
+   return applyRegisteredFoul(root,matchId,side,eventId,captured,playerId,staff,quick);
   },{applyLocally:false});
+  const fpSeconds=((performance.now()-fpStarted)/1000).toFixed(2);
+  window.p76Log?.(result.committed?"info":"warn","Registro","FP "+captured.type+" · Firebase raiz "+fpSeconds+" s · "+fpAttempts+" ejecuciones");
   if(!result.committed||!result.snapshot.exists()){window.p76FoulFeedback("No se registró. Revisa la jugadora y el período.",true);return false;}
   if(staff){
    window.p76FoulFeedback(captured.type==="bench"?"Técnica de banca (B) registrada.":"Técnica del entrenador (C) registrada.");
@@ -2024,7 +2123,7 @@ function applyFastDetails(root,jobs){
  return accepted?root:undefined;
 }
 window.p76FlushFastPoints=async matchId=>{
- if(!authUser)return false;
+ if(!authUser||!await flushFp(matchId))return false;
  const operator=authUser.uid,prefix='pd76-puntos:'+operator+':'+matchId+':';
  const jobs=[];
  try{
@@ -2454,16 +2553,30 @@ const rosterCategoryKey=(category,gender)=>slug(gender==='masculino'?`${category
 const selectedGender=()=>$('p76Gender').value;
 let gender='femenino', rosterLoad=0, rosterReady=0, catalogOnly=false;
 const teamPicker=$('p76Team');
+let rosterTeams={home:'',away:''};
+const emptyTeamOption=new Option('Seleccionar equipo','');
+teamPicker.append(emptyTeamOption);
+function updateRosterTeamOptions(){
+ for(const side of ['home','away']){
+  const option=Array.from(teamPicker.options).find(item=>item.value===side);
+  const name=rosterTeams[side];
+  option.hidden=option.disabled=!window.p76ListedClub(name);
+  option.textContent=window.p76ClubLabel(name);
+ }
+ if(!teamPicker.selectedOptions[0]||teamPicker.selectedOptions[0].disabled)teamPicker.value='';
+}
+updateRosterTeamOptions();
 onValue(ref(db,'p76Equipos/catalogo'),snapshot=>{
  const previous=teamPicker.value;
- const names=[...new Set(Object.entries(snapshot.val()||{}).map(([id,team])=>team.name||id))].sort((a,b)=>a.localeCompare(b,'es'));
+ const names=[...new Set(Object.entries(snapshot.val()||{}).map(([id,team])=>team.name||team.nombre||id).filter(window.p76ListedClub))].sort((a,b)=>a.localeCompare(b,'es'));
  const group=document.createElement('optgroup');
  group.label='Catálogo permanente';
- names.forEach(name=>group.append(new Option(name,'catalog:'+name)));
+ names.forEach(name=>group.append(new Option(window.p76ClubLabel(name),'catalog:'+name)));
  teamPicker.querySelector('optgroup')?.remove();
  teamPicker.append(group);
  if([...teamPicker.options].some(option=>option.value===previous))teamPicker.value=previous;
- if(user)refresh().catch(e=>status('Error Firebase: '+e.message));
+ updateRosterTeamOptions();
+ if(user)refresh().catch(e=>saveStatus('Error al cargar la nómina: '+e.message));
 });
 const clubKey=()=>slug(teamName),catKey=()=>rosterCategoryKey(category,gender);
 const rosterRef=()=>ref(db,`p76Jugadores/nominas/${matchId}/${side}`);
@@ -2471,6 +2584,7 @@ const statsRef=()=>ref(db,`p76Jugadores/estadisticas/${matchId}/${side}`);
 const syncRef=()=>ref(db,`p76Jugadores/sincronizacion/${matchId}/${side}`);
 const catalogRef=()=>ref(db,`p76Jugadores/catalogos/${clubKey()}/${catKey()}`);
 const status=t=>{$('p76PlayerStatus').textContent=t};
+const saveStatus=status;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let v6Selected=0;
 $('v6Prev').onclick=()=>{v6Selected=Math.max(0,v6Selected-1);render()};
@@ -2481,8 +2595,8 @@ const coachLabel=document.createElement('label');coachLabel.append('Entrenador p
 $('p76PlayerStatus').before(coachLabel);
 let rosterCoach=null;
 function render(){
- coachLabel.hidden=catalogOnly;
- coachInput.disabled=locked||!user;
+ coachLabel.hidden=false;
+ coachInput.disabled=!user||(catalogOnly?matchStarted:locked);
  const roster=$('p76Roster');roster.innerHTML='';
  players.forEach((p,i)=>{
  const stat=savedStats[p.id]||{};const box=document.createElement('div');box.className='p76-player';
@@ -2498,7 +2612,8 @@ function render(){
  });
  v6Selected=Math.max(0,Math.min(v6Selected,players.length-1));roster.querySelectorAll('.p76-player').forEach((el,i)=>el.classList.toggle('v6active',i===v6Selected));$('v6Index').textContent=players.length?`Jugadora ${v6Selected+1} de ${players.length}`:'Sin jugadoras';
  $('p76AddPlayer').disabled=locked||players.length>=12||!user;
- $('p76SaveRoster').disabled=locked||!user;
+ $('p76SaveRoster').disabled=!user;
+ $('p76SaveRoster').textContent=catalogOnly?'Guardar entrenador':'Guardar nómina';
  $('p76Import').disabled=locked||!user;
  // Botón de sincronización manual retirado: el registro se realiza desde Faltas / puntos.
 }
@@ -2509,11 +2624,19 @@ async function refresh(){
  catalogOnly=selection.startsWith('catalog:');
  side=catalogOnly?'home':selection;
  gender=selectedGender();category=$('p76Category').value.trim()||'U13';
- teamName=catalogOnly?selection.slice(8):(side==='home'?game.homeName:game.awayName)||side.toUpperCase();
+ teamName=catalogOnly?selection.slice(8):rosterTeams[side];
+ coachInput.value='';
  coachInput.disabled=true;
+ if(!teamName){
+  players=[];locked=true;rosterReady=0;render();
+  saveStatus('Este lado todavía no tiene equipo. Asígnalo en Equipos o elige el club en Catálogo permanente.');return;
+ }
  if(catalogOnly){
-  const catalog=await get(catalogRef());
+  const [catalog,coach,current]=await Promise.all([get(catalogRef()),get(ref(db,`p76Jugadores/entrenadores/${clubKey()}/${catKey()}`)),get(ref(db,'p76Jugadores/partidoActual'))]);
   if(request!==rosterLoad)return;
+  matchStarted=!!current.val()?.started;
+  rosterCoach=coach.val()||null;
+  coachInput.value=rosterCoach?.name||'';
   players=uniqueRoster(Object.values(catalog.val()||{})).slice(0,12).map(player=>({...player}));
   locked=true;rosterReady=request;savedStats={};
   status(`${teamName} · ${category} · ${players.length}/12 jugadoras · Catálogo permanente`);
@@ -2522,11 +2645,12 @@ async function refresh(){
  const start=await get(ref(db,'p76Jugadores/partidoActual'));
  if(request!==rosterLoad)return;
  matchId=start.val()?.id||'preparacion';matchStarted=!!start.val()?.started;
- const [r,c,st,sy]=await Promise.all([get(rosterRef()),get(catalogRef()),get(statsRef()),get(syncRef())]);
+ const [r,c,st,sy,coach]=await Promise.all([get(rosterRef()),get(catalogRef()),get(statsRef()),get(syncRef()),get(ref(db,`p76Jugadores/entrenadores/${clubKey()}/${catKey()}`))]);
  if(request!==rosterLoad)return;
  const roster=r.val();locked=matchStarted||!!roster?.locked;
  const matches=roster?.team===teamName&&roster.category===category&&(roster.gender||'femenino')===gender;
- rosterCoach=matches?roster.headCoach||null:null;
+ const matchCoach=matches?roster.headCoach||null:null;
+ rosterCoach=locked?matchCoach:coach.val()||matchCoach;
  coachInput.value=rosterCoach?.name||'';
  players=uniqueRoster(matches&&Array.isArray(roster.players)?roster.players:Object.values(c.val()||{})).slice(0,12).map(player=>({...player}));
  rosterReady=request;
@@ -2534,18 +2658,36 @@ async function refresh(){
  status(`${teamName} · ${category} · ${gender==='masculino'?'Masculino':'Femenino'} · ${players.length}/12 jugadores · ${locked?'Nómina bloqueada':'Editable hasta iniciar el partido'}`);render();
 }
 onAuthStateChanged(auth,u=>{user=u;if(u)refresh().catch(e=>status('Error Firebase: '+e.message));else{players=[];locked=false;status('Inicia sesión para administrar jugadores.');render()}});
-onValue(ref(db,'teamIntroOverlay'),s=>{const v=s.val()||{};game.homeName=v.homeName||'LOCAL';game.awayName=v.awayName||'VISITA';$('p76Team').options[0].textContent=game.homeName;$('p76Team').options[1].textContent=game.awayName;document.getElementById('v12TeamHome').textContent=String(game.homeName||'LOCAL').toUpperCase()+' · '+String(document.getElementById('p76Category')?.value||'U13').toUpperCase();document.getElementById('v12TeamAway').textContent=String(game.awayName||'VISITA').toUpperCase()+' · '+String(document.getElementById('p76Category')?.value||'U13').toUpperCase();if(user)refresh().catch(console.error)});
+onValue(ref(db,'teamIntroOverlay'),s=>{const v=s.val()||{};rosterTeams={home:String(v.homeName||'').trim(),away:String(v.awayName||'').trim()};game.homeName=rosterTeams.home||'LOCAL';game.awayName=rosterTeams.away||'VISITA';updateRosterTeamOptions();document.getElementById('v12TeamHome').textContent=String(game.homeName||'LOCAL').toUpperCase()+' · '+String(document.getElementById('p76Category')?.value||'U13').toUpperCase();document.getElementById('v12TeamAway').textContent=String(game.awayName||'VISITA').toUpperCase()+' · '+String(document.getElementById('p76Category')?.value||'U13').toUpperCase();if(user)refresh().catch(console.error)});
 onValue(ref(db,'marcador'),s=>{game={...game,...(s.val()||{})}});
-$('p76Team').onchange=()=>refresh().catch(e=>status(e.message));$('p76Category').onchange=$('p76Gender').onchange=()=>{refresh().catch(e=>status(e.message));v5LoadPlayers().catch(console.warn)};
+$('p76Team').onchange=()=>refresh().catch(e=>saveStatus('Error al cargar la nómina: '+e.message));$('p76Category').onchange=$('p76Gender').onchange=()=>{refresh().catch(e=>saveStatus('Error al cargar la nómina: '+e.message));v5LoadPlayers().catch(console.warn)};
 $('p76AddPlayer').onclick=()=>{if(!locked&&players.length<12){players.push({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),number:'',name:''});v6Selected=players.length-1;render()}};
 $('p76SaveRoster').onclick=async()=>{
- if(!user||locked||catalogOnly||!rosterReady||rosterReady!==rosterLoad)return;
+ if(!user){saveStatus('Inicia sesión para guardar la nómina.');return;}
+ if(!teamName){saveStatus('Asigna un equipo en Equipos o elige el club en Catálogo permanente.');return;}
+ if(!rosterReady||rosterReady!==rosterLoad){saveStatus('La nómina todavía no está disponible. Revisa el mensaje de carga.');return;}
+ if(catalogOnly?matchStarted:locked){saveStatus('La nómina está bloqueada durante el partido.');return;}
  const request=rosterLoad;
  const coachName=coachInput.value.trim();
  const headCoach=coachName?{id:rosterCoach?.name===coachName&&rosterCoach.id?rosterCoach.id:crypto.randomUUID(),name:coachName}:null;
+ if(catalogOnly){
+  const team=teamName;
+  saveStatus('Guardando entrenador de '+team+'…');
+  try{
+   const current=await get(ref(db,'p76Jugadores/partidoActual'));
+   if(request!==rosterLoad)return;
+   if(current.val()?.started){saveStatus('El partido está activo. Guarda el entrenador después del cierre.');return;}
+   await update(ref(db),{[`p76Jugadores/entrenadores/${clubKey()}/${catKey()}`]:headCoach});
+   if(request!==rosterLoad)return;
+   await refresh();
+   saveStatus(headCoach?'Entrenador guardado · '+team+' · '+headCoach.name:'Entrenador eliminado del catálogo de '+team+'.');
+  }catch(e){if(request===rosterLoad)saveStatus('Error al guardar entrenador: '+(e.code||e.message));}
+  return;
+ }
  const list=players.map(p=>({...p,name:p.name.trim(),number:p.number.trim()}));
- if(uniqueRoster(list).length!==list.length){status('Completa la nómina con nombres y dorsales únicos.');return}
+ if(uniqueRoster(list).length!==list.length){saveStatus('Completa la nómina con nombres y dorsales únicos.');return}
  if(list.length>12){alert('Máximo 12 jugadores.');return}
+ saveStatus('Guardando nómina y entrenador en Firebase…');
  try{
  const liveMatch=await get(ref(db,'p76Jugadores/partidoActual'));
  if(liveMatch.val()?.started || (liveMatch.val()?.id||'preparacion')!==matchId){await refresh();status('Partido iniciado o cambiado: no se permite modificar la nómina.');return}
@@ -2559,14 +2701,15 @@ $('p76SaveRoster').onclick=async()=>{
   const existing=saved.find(item=>item.id!==player.id&&(playerNameKey(item.name)===name||playerNumberKey(item.number)===number));
   if(!existing)continue;
   if(playerNameKey(existing.name)!==name||playerNumberKey(existing.number)!==number||list.some(item=>item!==player&&item.id===existing.id)){
-   status('Revisa el catálogo: '+player.name+' (#'+player.number+') comparte nombre o dorsal con otra ficha.');
+   saveStatus('Revisa el catálogo: '+player.name+' (#'+player.number+') comparte nombre o dorsal con otra ficha.');
    return;
   }
   player.id=existing.id;
  }
  const updates={};list.forEach(p=>{updates[`p76Jugadores/catalogos/${clubKey()}/${catKey()}/${p.id}`]={id:p.id,name:p.name,number:p.number,club:teamName,category,gender}});
- updates[`p76Jugadores/nominas/${matchId}/${side}`]={team:teamName,category,gender,players:list,locked:false,...(headCoach?{headCoach}:{})};await update(ref(db),updates);status('Nómina y catálogo guardados en Firebase.');await refresh();await v5LoadPlayers().catch(console.warn);
- }catch(e){status('Error al guardar: '+e.message)}
+ updates[`p76Jugadores/entrenadores/${clubKey()}/${catKey()}`]=headCoach;
+ updates[`p76Jugadores/nominas/${matchId}/${side}`]={team:teamName,category,gender,players:list,locked:false,...(headCoach?{headCoach}:{})};await update(ref(db),updates);saveStatus(headCoach?'Nómina guardada · '+teamName+' · Entrenador: '+headCoach.name:'Nómina guardada sin entrenador.');await refresh();await v5LoadPlayers().catch(console.warn);
+ }catch(e){saveStatus('Error al guardar: '+(e.code?e.code+' · ':'')+e.message)}
 };
 $('p76Export').onclick=()=>{const csv='equipo,categoria,numero,nombre\n'+players.map(p=>[teamName,category,p.number,p.name].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='P76_plantilla_jugadores.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 function csvRows(str){const rows=[],re=/((?:"(?:[^"]|"")*"|[^,\r\n]*))(,|\r?\n|$)/g;let row=[];for(const m of str.replace(/^\ufeff/,'').matchAll(re)){let v=m[1];if(v.startsWith('"'))v=v.slice(1,-1).replace(/""/g,'"');row.push(v.trim());if(m[2]!==','){if(row.some(Boolean))rows.push(row);row=[];}if(m[2]==='')break;}return rows}
@@ -2657,11 +2800,12 @@ async function p76PrepareMatch(testMode=false){
   const matchGender=testMode?'femenino':selectedGender();
   const preparationId=existing.id||'preparacion';
   const matchTiming=window.p76Timing.timingConfig(timingSnap.val()||{});
-  const makeRoster=(which,name,roster,catalog)=>{
+  const makeRoster=(which,name,roster,catalog,coach)=>{
    if(testMode)return {team:name,category:currentCategory,gender:matchGender,players:p76TestRoster(name),source:'prueba'};
    const saved=Array.isArray(roster?.players)&&roster.team===name&&roster.category===currentCategory&&(roster.gender||'femenino')===matchGender;
+   const headCoach=(saved?roster.headCoach:null)||coach;
    return {team:name,category:currentCategory,gender:matchGender,
-    players:eligiblePlayers(saved?roster.players:Object.values(catalog||{})),...(saved&&roster.headCoach?.id&&roster.headCoach?.name?{headCoach:roster.headCoach}:{}),source:saved?'nomina':'catalogo'};
+    players:eligiblePlayers(saved?roster.players:Object.values(catalog||{})),...(headCoach?.id&&headCoach?.name?{headCoach}:{}),source:saved?'nomina':'catalogo'};
   };
   const catalogKey=name=>[slug(name),rosterCategoryKey(currentCategory,matchGender)];
   const loadTeam=async(which,name)=>{
@@ -2705,7 +2849,7 @@ async function p76PrepareMatch(testMode=false){
     JSON.stringify(window.p76Timing.timingConfig(live.p76Timing||{}))!==JSON.stringify(matchTiming))return;
    const rosterFor=(which,name)=>{
     const [teamKey,categoryKey]=catalogKey(name);
-    return makeRoster(which,name,players.nominas?.[preparationId]?.[which],players.catalogos?.[teamKey]?.[categoryKey]);
+    return makeRoster(which,name,players.nominas?.[preparationId]?.[which],players.catalogos?.[teamKey]?.[categoryKey],players.entrenadores?.[teamKey]?.[categoryKey]);
    };
    const checkedHome=rosterFor('home',homeTeam),checkedAway=rosterFor('away',awayTeam);
    if(checkedHome.players.length!==home.players.length||checkedAway.players.length!==away.players.length||
@@ -3478,7 +3622,8 @@ function logoUI(side,url){logos[side]=url||'';const c=which[side],img=el(c.logo)
 function loadItem(side,item){
  draft[side]=true;
  const c=which[side];
- const name=safe(item.name||item.nombre||item.teamName||'');
+ const storedName=safe(item.name||item.nombre||item.teamName||'');
+ const name=window.p76ClubLabel(storedName)==='ORION'?'ORION':storedName;
  const color=item.color||item.teamColor||item.colour||(side==='home'?'#ff6500':'#13aef5');
  const logo=item.logo||item.logoUrl||item.escudo||'';
  el(c.name).value=name;
@@ -3487,17 +3632,23 @@ function loadItem(side,item){
  // La selección es un borrador: ningún listener del partido debe sobrescribirla.
  el(c.name).dispatchEvent(new Event('input',{bubbles:false}));
 }
-function drawCatalog(){for(const side of ['home','away']){const sel=el(which[side].catalog),previous=sel.value;sel.replaceChildren(new Option('Seleccionar equipo guardado…',''));for(const [id,team] of Object.entries(catalog).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||''))){sel.add(new Option(team.name||id,id))}if(catalog[previous])sel.value=previous;else if(previous)draft[side]=false}}
+function drawCatalog(){for(const side of ['home','away']){const sel=el(which[side].catalog),previous=sel.value;sel.replaceChildren(new Option('Seleccionar equipo guardado…',''));for(const [id,team] of Object.entries(catalog).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||''))){const name=team.name||team.nombre||id;if(window.p76ListedClub(name))sel.add(new Option(window.p76ClubLabel(name),id))}if(Array.from(sel.options).some(option=>option.value===previous))sel.value=previous;else if(previous)draft[side]=false}}
 function pick(side){
  const id=el(which[side].catalog).value;
  if(id&&catalog[id]){
    loadItem(side,catalog[id]);
-   msg('Equipo '+(catalog[id].name||catalog[id].nombre||id)+' cargado: nombre, color y escudo. Pulsa Aplicar equipos para enviarlo al marcador.');
+   msg('Equipo '+el(which[side].name).value+' cargado: nombre, color y escudo. Pulsa Aplicar equipos para enviarlo al marcador.');
  }
 }
 function readImage(file){return new Promise((resolve,reject)=>{if(!file||!file.type.startsWith('image/'))return reject(new Error('Selecciona una imagen válida'));const r=new FileReader();r.onerror=()=>reject(new Error('No se pudo leer el archivo'));r.onload=()=>{const img=new Image();img.onerror=()=>reject(new Error('No se pudo abrir la imagen'));img.onload=()=>{const c=document.createElement('canvas'),scale=Math.min(1,512/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));c.getContext('2d').drawImage(img,0,0,c.width,c.height);resolve(c.toDataURL('image/png'))};img.src=r.result};r.readAsDataURL(file)})}
 for(const side of ['home','away']){const c=which[side];el(c.name).addEventListener('input',()=>{draft[side]=true;const field=el(c.name),pos=field.selectionStart;field.value=field.value.toLocaleUpperCase('es-CL');try{field.setSelectionRange(pos,pos)}catch(_){}});for(const event of ['input','change'])el(c.color).addEventListener(event,()=>{draft[side]=true});el(c.catalog).addEventListener('change',()=>pick(side));el(c.catalog).addEventListener('input',()=>pick(side));el(c.file).addEventListener('change',async e=>{try{logoUI(side,await readImage(e.target.files[0]));draft[side]=true;msg('Escudo preparado. Guarda para conservarlo en Firebase.')}catch(err){msg(err.message)}})}
-function collect(side){const c=which[side];return {name:safe(el(c.name).value),color:el(c.color).value,logo:logos[side]||''}}
+function collect(side){
+ const c=which[side],item=catalog[el(c.catalog).value];
+ const name=safe(el(c.name).value);
+ const storedName=safe(item?.name||item?.nombre||item?.teamName||'');
+ const linkedName=name==='ORION'&&window.p76ClubLabel(storedName)==='ORION'?storedName:name;
+ return {name:linkedName,color:el(c.color).value,logo:logos[side]||''};
+}
 async function compactMatchLogo(source){
  if(!/^data:image\//i.test(source)||source.length<=24000)return source;
  const image=new Image();
@@ -5471,11 +5622,11 @@ window.p76ChronicleRows=function(match,operations,stats,roster){
       const outgoing=Object.values(roster[side]?.players||{}).find(person=>person.id===event.outId);
       const label=kind==='play'?(window.p76PlayLabels[event.kind]||event.kind||'Jugada')+(outgoing?' · Sale '+outgoing.name+' · Entra':'')
        :kind==='score'?({1:'Tiro libre',2:'Doble',3:'Triple','-1':'Ajuste de −1 punto'}[event.points]||event.points+' puntos')
-       :kind==='foul'?'Falta'+(event.type?' · '+event.type:'')
+       :kind==='foul'?({bench:'Técnica B · Banca',coach:'Técnica C · Entrenador'}[event.type]|| (event.code==='C'?'Técnica C · Entrenador':'Falta'+(event.type?' · '+event.type:'')))
        :'Corrección '+event.before+' → '+event.after+' · '+event.reason;
       const cancelled=kind==='play'&&event.voidedAt||kind==='score'&&record.historyCorrections?.[eventId]?.after===0||kind==='foul'&&event.correctedAt;
       const action=kind==='score'?String(event.points):kind==='foul'?event.type||'personal':kind==='correction'?'undo':event.kind;
-      events.push({side,period,kind,action,ms:event.clockMs,at:event.recordedAt,label:label+(cancelled?' · Anulada':''),player:player?.name||event.coachName||event.name||(event.dorsal!=null?'#'+event.dorsal:''),score:event.score,note:event.note,operator:event.operator});
+      events.push({side,period,kind,action,ms:event.clockMs,at:event.recordedAt,label:label+(cancelled?' · Anulada':''),player:player?.name||event.coachName||(kind==='foul'&&event.responsible==='headCoach'?roster[side]?.headCoach?.name:'')||event.name||(event.dorsal!=null?'#'+event.dorsal:''),score:event.score,note:event.note,operator:event.operator});
      }
     }
    }
@@ -5592,6 +5743,16 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  let quickSide='home',quickMatchId;
  const numbers=quick.querySelector('[aria-label="Dorsales"]'),actions=quick.querySelector('[aria-label="Acciones rápidas"]');
  const quickStatus=quick.querySelector('.p76-register-status');
+ const fpShotCount=job=>({one:1,two:2,three:3,oneAndThrow:1,twoAndThrow:2,threeAndThrow:3}[job.captured.penalty]||0);
+ async function syncFp(){
+  const id=current?.id;
+  if(!id)return;
+  const saved=await window.p76FlushFp(id);
+  if(current?.id!==id)return;
+  quickStatus.textContent=saved?'Faltas confirmadas en Firebase.':'Falta pendiente. Puedes reintentar la sincronización.';
+  refreshQuick(activeRegistration());
+ }
+ window.addEventListener('online',()=>{if(window.p76PendingFp(current?.id).length)void syncFp();});
  const retryPoints=document.createElement('button');
  retryPoints.type='button';retryPoints.className='p76-extra-btn';retryPoints.hidden=true;
  retryPoints.textContent='Sincronizar jugadas pendientes';
@@ -5719,6 +5880,14 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  };
  free.onclick=event=>{
   const command=event.target.closest('[data-result]')?.dataset.result;
+  const job=window.p76PendingFp(current?.id).find(item=>item.results.length<fpShotCount(item));
+  if(command&&job){
+   if(window.p76ResolveFp(job,command==='made')){
+    refreshQuick(activeRegistration());
+    if(job.results.length+1===fpShotCount(job))void syncFp();
+   }else quickStatus.textContent='No se pudo guardar el tiro en el dispositivo.';
+   return;
+  }
   if(command&&live.p76AndOnePending&&(!live.p76AndOnePending.fast||fastPoints))void saveAndOne(andOneRequest({...live.p76AndOnePending,resultId:crypto.randomUUID()},command));
  };
  const undoDialog=document.createElement('dialog');
@@ -5734,7 +5903,7 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
  const add=find('Add');
  undo.onclick=async()=>{
   const last=live.p76LastPlay;
-  if(saving||processingPoints||!last||last.voided)return;
+  if(saving||processingPoints||window.p76PendingFp(current?.id).length||!last||last.voided)return;
   if(last.kind==='andOne'){
    undoRequest=andOneRequest(last,'undoAll');
    undoDialog.querySelector('[data-command="undoFree"]').disabled=!!live.p76AndOnePending;
@@ -5820,15 +5989,18 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   }
   const foulMessage=notices.join(' / ');
   if(foulAlerts.textContent!==foulMessage)foulAlerts.textContent=foulMessage;
-  const excluded=(Number(stats[side]?.[quickPlayer]?.fouls)||0)+pendingDefenderFouls(side,quickPlayer)>=5;
-  const pending=live.p76AndOnePending;
+  const fpPending=window.p76PendingFp(current.id);
+  const queuedFouls=fpPending.filter(job=>!job.staff&&job.side===side&&job.playerId===quickPlayer&&!stats[side]?.[quickPlayer]?.foulEvents?.[job.eventId]).length;
+  const excluded=(Number(stats[side]?.[quickPlayer]?.fouls)||0)+pendingDefenderFouls(side,quickPlayer)+queuedFouls>=5;
+  const fpSeries=fpPending.find(item=>item.results.length<fpShotCount(item));
+  const pending=live.p76AndOnePending||fpSeries;
   const pendingCount=pointQueue.filter(job=>job.player.context.id===current.id).length;
   const detailPending=Object.values(live.p76ScoreReceipts||{}).filter(receipt=>!receipt.synced).length;
   const prefix=pendingPrefix+getAuth(getApp()).currentUser?.uid+':'+current.id+':';
   let localCount=0;
   try{localCount=Object.keys(localStorage).filter(key=>key.startsWith(prefix)).length}catch{}
-  retryPoints.hidden=(!localCount&&!pendingCount&&!detailPending)||processingPoints;
-  retryPoints.textContent='Sincronizar jugadas pendientes ('+Math.max(localCount,pendingCount,detailPending)+')';
+  retryPoints.hidden=(!localCount&&!pendingCount&&!detailPending&&!fpPending.length)||processingPoints;
+  retryPoints.textContent='Sincronizar jugadas pendientes ('+(Math.max(localCount,pendingCount,detailPending)+fpPending.length)+')';
   const stateMsg=saving?'':pending?'Resuelve el tiro libre pendiente para volver a registrar jugadas.':
    live.p76PeriodClosed?'Período cerrado. Continúa desde Partido.':
    live.breakActive?'Descanso en curso. Registro se habilita al terminar.':
@@ -5840,9 +6012,10 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
     (isPoints(button.dataset.kind)?pointQueue.length>=20:processingPoints);
   andOne.disabled=excluded||!quickPlayer||saving||processingPoints||!!pending||live.breakActive||live.p76PeriodClosed||!!live.shotClockPendingAt;
   free.hidden=!pending;
-  if(pending)free.querySelector('strong').textContent=(current[pending.side+'Team']||'')+' · #'+pending.dorsal+' · 1 tiro libre pendiente';
+  if(fpSeries)free.querySelector('strong').textContent='#'+fpSeries.shooter.number+' · '+fpSeries.shooter.name+' · Tiro '+(fpSeries.results.length+1)+' de '+fpShotCount(fpSeries);
+  else if(pending)free.querySelector('strong').textContent=(current[pending.side+'Team']||'')+' · #'+pending.dorsal+' · 1 tiro libre pendiente';
   for(const button of free.querySelectorAll('button'))button.disabled=saving||!!pending?.fast&&!fastPoints;
-  if(processingPoints||detailPending||fastPoints&&Object.keys(live.p76ScoreReceipts||{}).length||last?.kind==='andOne'&&live.p76PeriodClosed)undo.disabled=true;
+  if(fpPending.length||processingPoints||detailPending||fastPoints&&Object.keys(live.p76ScoreReceipts||{}).length||last?.kind==='andOne'&&live.p76PeriodClosed)undo.disabled=true;
  }
  for(const button of teamButtons)button.onclick=()=>{
   const side=button.dataset.registerSide;
@@ -5969,7 +6142,12 @@ if(tabs&&!document.documentElement.classList.contains('p76OverlayMode')){
   refreshQuick(true);
   try{
    if(['personal','technical','unsportsmanlike','disqualifying'].includes(input.kind)){
-    const saved=await window.p76QuickFoul(input.side,{...quickInput,onSaving:()=>{stopStatus=sendStatus(quickStatus,'Guardando falta…')} });
+    const saved=await window.p76QuickFoul(input.side,{...quickInput,shooters:Object.values(roster[input.side==='home'?'away':'home']?.players||{}),onSaving:()=>{stopStatus=sendStatus(quickStatus,'Guardando falta…')} });
+    if(saved==='local'){
+     quickStatus.textContent='Falta guardada en el dispositivo.';
+     if(!window.p76PendingFp(id).some(job=>job.results.length<fpShotCount(job)))void syncFp();
+     return;
+    }
     quickStatus.textContent=saved?'Falta guardada.':'La falta no se guardó.';
     return;
    }
