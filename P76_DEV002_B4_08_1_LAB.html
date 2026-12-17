@@ -1,0 +1,109 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PD76 B4.08.1 Laboratorio</title><style>body{background:#141414;color:#eee;font:16px system-ui;max-width:800px;margin:30px auto;padding:16px}h1{color:#ff6500}input,button{padding:12px;margin:5px;max-width:90%;font:inherit}button{background:#ff6500;color:#111;border:0;border-radius:5px}button:disabled{opacity:.4}pre{white-space:pre-wrap;background:#252525;padding:16px}small{color:#ccc}</style><h1>PD76 · DEV-002-B4.08.1</h1><p>Laboratorio de estructura por partido: marcador, estadísticas y crónica atómicos. Solo Firebase Desarrollo. No modifica marcador, nóminas ni partidos reales.</p><input id="email" type="email" placeholder="Correo administrador"><input id="password" type="password" placeholder="Contraseña"><button id="login">Iniciar sesión</button><p id="status">Conectando…</p><button id="run" disabled>Ejecutar pruebas</button><button id="save" disabled>Descargar resultados JSON</button><pre id="log"></pre><small>Datos sintéticos. Los resultados no equivalen a una validación del control operativo ni a tráfico facturable.</small><script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
+import {getDatabase,ref,set,get,runTransaction,remove,onValue} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
+const app=initializeApp({apiKey:'AIzaSyDWTIbXWPi7vfne3A3B8QE_oNOm1I_XBIM',authDomain:'p76---desarrollo.firebaseapp.com',databaseURL:'https://p76---desarrollo-default-rtdb.firebaseio.com',projectId:'p76---desarrollo',storageBucket:'p76---desarrollo.firebasestorage.app',messagingSenderId:'913715932465',appId:'1:913715932465:web:8593f2318c24cf9efe9410'});
+const db=getDatabase(app),auth=getAuth(app),$=id=>document.getElementById(id);let report=null,busy=false;
+onAuthStateChanged(auth,u=>{$('status').textContent=u?'Sesión iniciada · Desarrollo':'Inicia sesión con tu administrador de Desarrollo';$('run').disabled=!u||busy;});
+$('login').onclick=async()=>{try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('password').value);$('password').value='';}catch(e){$('status').textContent=e.message;}};
+const clockNow=()=>Date.now();
+function mainClockMs(game,now=clockNow()){
+ if(game.clockRunning&&Number(game.clockEndAt)>0)return Math.max(0,Number(game.clockEndAt)-now);
+ return Math.max(0,Number(game.clockRemainingMs??(Number(game.clockSeconds??600)*1000))||0);
+}
+function clockFields(ms,endAt=null){
+ return {clockRemainingMs:ms,clockSeconds:Math.ceil(ms/1000),clockRunning:endAt!==null,clockEndAt:endAt};
+}
+function shotClockMs(game,now=clockNow()){
+ if(game.shotClockRunning&&Number(game.shotClockEndAt)>0)return Math.max(0,Number(game.shotClockEndAt)-now);
+ return Math.max(0,Number(game.shotClockRemainingMs??(Number(game.shotClockSeconds??24)*1000))||0);
+}
+function shotClockFields(ms,endAt=null){
+ return {shotClockRemainingMs:ms,shotClockSeconds:Math.ceil(ms/1000),shotClockRunning:endAt!==null,shotClockEndAt:endAt};
+}
+
+const periodKey=current=>current.q==="EX"?"OT"+(Number(current.overtimeNumber)||1):"Q"+Number(current.q??1);
+function matchesAction(game,matchId,period,{legacy=false}={}){
+ if(!game||!matchId)return false;
+ if(game.p76PeriodMatchId!==matchId&&!(legacy&&!game.p76PeriodMatchId))return false;
+ return !period||periodKey(game)===period;
+}
+
+function basketPatch(game,side,points,now){
+ const key=side+"Score";
+ const patch={[key]:(Number(game[key])||0)+points};
+ const remaining=mainClockMs(game,now);
+ if(points<2||!game.clockRunning||game.breakActive||remaining<=0||remaining>120000
+  ||(Number(game.q)!==4&&game.q!=="EX"))return patch;
+ const shot=shotClockMs(game,now);
+ return {...patch,...clockFields(remaining),...shotClockFields(shot),shotClockResumeOnMainStart:!!game.shotClockRunning&&shot>0};
+}
+function playerPoints(stat={}){
+ return (Number(stat.ft)||0)+2*(Number(stat.two)||0)+3*(Number(stat.three)||0)+(Number(stat.pointsAdjustment)||0);
+}
+function applyBasket(root,job){
+ const {side,points,quick,matchId,period,recordedAt,operator,playerId,eventId}=job;
+ const key=side+"Score",statKey={1:"ft",2:"two",3:"three"}[points];
+   const game=root.marcador,players=root.p76Jugadores;
+   const existing=players?.estadisticas?.[matchId]?.[side]?.__team?.scoreEvents?.[eventId];
+   if(existing)return existing.operator===operator;
+   if(!matchesAction(game,matchId,period)||players?.partidoActual?.id!==matchId
+    ||!players.partidoActual.started||game.breakActive||game.p76PeriodClosed||game.p76AndOnePending)return;
+   if(points<0&&!(Number(game[key])>0))return;
+   const roster=players.nominas?.[matchId]?.[side]?.players||[];
+   if(playerId&&(!Object.values(roster).some(player=>player?.id===playerId)||
+    points>0&&Number(players.estadisticas?.[matchId]?.[side]?.[playerId]?.fouls)>=5))return;
+   const all=players.estadisticas??={};
+   const match=all[matchId]??={};
+   const team=match[side]??={};
+   const ledger=team.__team??={};
+   const events=ledger.scoreEvents??={};
+   if(events[eventId])return true;
+   let assigned="";
+   if(playerId){
+    const stat=team[playerId]??={};
+    if(points>0){
+     stat[statKey]=(Number(stat[statKey])||0)+1;
+     assigned=playerId;
+    }else if(playerPoints(stat)>0){
+     stat.pointsAdjustment=(Number(stat.pointsAdjustment)||0)-1;
+     assigned=playerId;
+    }
+   }
+   events[eventId]={points,side,period,clockMs:mainClockMs(game,recordedAt),recordedAt,operator,...(assigned?{playerId:assigned}:{})};
+   Object.assign(game,points>0?basketPatch(game,side,points,recordedAt):{[key]:Number(game[key])-1});
+   events[eventId].score=String(game.homeScore||0)+'–'+String(game.awayScore||0);
+   if(quick)window.p76SetLastPlay(game,{id:eventId,kind:'score',side,dorsal:quick.dorsal,label:{'-1':'Corrección -1',1:'Tiro libre',2:'Doble',3:'Triple'}[points]},recordedAt);
+ return true;
+}
+
+window.p76SetLastPlay=function(game,entry,at){
+ game.p76LastPlay={...entry,match:game.p76PeriodMatchId,period:window.p76Timing.periodKey(game),ms:window.p76MainClock.remaining(game,at)};
+};
+
+window.p76Timing={periodKey};window.p76MainClock={remaining:mainClockMs};
+// Adaptador de laboratorio: conserva el motor de anotaciones anterior,
+// pero persiste únicamente el partido y su crónica.
+function applyMatch(match,job){
+ if(!match||match.id!==job.matchId||match.estado!=='activo')return false;
+ const existing=match.operaciones?.[job.eventId];
+ if(existing)return false;
+ const legacy={marcador:match.marcador,p76Jugadores:{partidoActual:{id:match.id,started:true},nominas:{[match.id]:match.nominas},estadisticas:{[match.id]:match.estadisticas||{}}}};
+ if(!applyBasket(legacy,job))return false;
+ match.estadisticas=legacy.p76Jugadores.estadisticas[match.id];
+ (match.operaciones??={})[job.eventId]={side:job.side,points:job.points,operator:job.operator};
+ (match.cronica??={})[job.eventId]={side:job.side,points:job.points,playerId:job.playerId,period:job.period,recordedAt:job.recordedAt,score:match.marcador.homeScore+'–'+match.marcador.awayScore};
+ return true;
+}
+$('run').onclick=async()=>{if(busy||!auth.currentUser)return;busy=true;$('run').disabled=true;$('save').disabled=true;
+const id=crypto.randomUUID(),target=ref(db,'p76V2/laboratorioB4081/partidos/'+id),operator=auth.currentUser.uid;
+report={project:app.options.projectId,path:target.toString(),tests:[],transactions:[]};const show=()=>{$('log').textContent=JSON.stringify(report,null,2)};const check=(name,ok)=>{report.tests.push({name,ok:!!ok});show()};let stop,created=false;
+try{const now=Date.now();await set(target,{id,estado:'activo',marcador:{p76PeriodMatchId:id,q:4,homeScore:0,awayScore:0,clockRunning:true,clockEndAt:now+90000,shotClockRunning:true,shotClockEndAt:now+20000},nominas:{home:{players:[{id:'p26'},{id:'p63'},{id:'p5'}]},away:{players:[{id:'p12'}]}},estadisticas:{home:{p5:{fouls:5}}}});created=true;
+await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Estado inicial no disponible')),10000);stop=onValue(target,s=>{if(s.val()?.id===id){clearTimeout(timer);resolve()}},e=>{clearTimeout(timer);reject(e)})});check('Estado inicial aislado',true);
+const job=(eventId,points,playerId='p26',side='home',period='Q4')=>({eventId,points,playerId,side,period,matchId:id,recordedAt:now,operator,quick:{dorsal:playerId.slice(1)}});
+const tx=async(jobs)=>{let attempts=0,callbackBytes=0;const start=performance.now();const r=await runTransaction(target,s=>{attempts++;callbackBytes+=new TextEncoder().encode(JSON.stringify(s)).length;if(!s)return;let applied=false;for(const j of jobs)if(applyMatch(s,j))applied=true;return applied?s:undefined},{applyLocally:false});report.transactions.push({ids:jobs.map(j=>j.eventId),committed:r.committed,ms:Math.round(performance.now()-start),attempts,callbackBytes,jsonBytes:new TextEncoder().encode(JSON.stringify(r.snapshot.val())).length});return r};
+await tx([job('a',1),job('b',2),job('c',3,'p63'),job('d',2,'p12','away')]);let s=(await get(target)).val();check('Marcador ambos equipos',s.marcador.homeScore===6&&s.marcador.awayScore===2);check('Relojes últimos dos minutos Q4',!s.marcador.clockRunning&&!s.marcador.shotClockRunning&&s.marcador.clockRemainingMs===90000);check('Crónica y operaciones atómicas',Object.keys(s.cronica).length===4&&Object.keys(s.operaciones).length===4);const dup=await tx([job('c',3,'p63')]);check('Duplicado rechazado',!dup.committed);for(const j of [job('invalid',2,'noexiste'),job('excluded',2,'p5'),job('period',2,'p26','home','Q3')]){const r=await tx([j]);check('Rechazo '+j.eventId,!r.committed)}
+await Promise.all(Array.from({length:10},(_,i)=>tx([job('batch'+i,2)])));s=(await get(target)).val();check('Diez solicitudes concurrentes',s.marcador.homeScore===26&&Object.keys(s.cronica).length===14);check('Estadísticas consistentes',playerPoints(s.estadisticas.home.p26)===23&&playerPoints(s.estadisticas.home.p63)===3&&playerPoints(s.estadisticas.away.p12)===2);const correction=await tx([job('minus',-1,'p26')]);s=(await get(target)).val();check('Corrección de un punto',correction.committed&&s.marcador.homeScore===25&&playerPoints(s.estadisticas.home.p26)===22);check('Corrección idempotente',!(await tx([job('minus',-1,'p26')])).committed);s=(await get(target)).val();check('Consistencia final',Object.values(s.cronica).filter(e=>e.side==='home').reduce((a,b)=>a+b.points,0)===25&&Object.keys(s.operaciones).length===15);check('Sin catálogos ni historial dentro del partido',!s.catalogos&&!s.historial);report.finalState=s;
+}catch(e){report.error=e.message}finally{stop?.();if(created)try{await remove(target);report.cleanup=!(await get(target)).exists()}catch(e){report.cleanup=false;report.cleanupError=e.message}busy=false;$('run').disabled=!auth.currentUser;$('save').disabled=false;show()}};
+$('save').onclick=()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='P76_B4081_RESULTADOS.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+</script></html>
