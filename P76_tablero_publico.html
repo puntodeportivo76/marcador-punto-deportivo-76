@@ -251,35 +251,7 @@ if(embedded&&window.parent!==window){
  });
  window.parent.postMessage({type:'p76-board-ready'},location.origin);
 }else if(!embedded){
-const {initializeApp}=await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js");
-const {getDatabase,ref,onValue}=await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js");
-const db=getDatabase(initializeApp({apiKey:"AIzaSyDWTIbXWPi7vfne3A3B8QE_oNOm1I_XBIM",authDomain:"p76---desarrollo.firebaseapp.com",databaseURL:"https://p76---desarrollo-default-rtdb.firebaseio.com",projectId:"p76---desarrollo",storageBucket:"p76---desarrollo.firebasestorage.app",messagingSenderId:"913715932465",appId:"1:913715932465:web:8593f2318c24cf9efe9410"}));
-let stopCatalog;
-function syncCatalog(){
- const result=snapshot.p76ClearedAfterFinish===true?snapshot.p76PublicResult:null;
- const missing=ready&&['home','away'].some(side=>{
-  const sources=result?[result[side+'Logo']]:[officialLogos[side],snapshot[side+'Logo']];
-  return !sources.some(source=>typeof source==='string'&&/^(https:\/\/|data:image\/)/.test(source));
- });
- if(missing&&!stopCatalog){
-  stopCatalog=onValue(ref(db,"p76Equipos/catalogo"),s=>{catalogLogos=s.val()||{};render()},()=>{});
- }else if(!missing&&stopCatalog){
-  stopCatalog();
-  stopCatalog=undefined;
-  catalogLogos={};
- }
-}
-onValue(ref(db,".info/serverTimeOffset"),s=>{offset=Number(s.val())||0;render()});
-onValue(ref(db,".info/connected"),s=>{connected=s.val()===true;status()});
-onValue(ref(db,"marcador"),s=>{
- snapshot=s.val()||{};ready=s.exists();readError=!ready;syncCatalog();status();render();
-},()=>{readError=true;status()});
-onValue(ref(db,"teamIntroOverlay"),s=>{
- const teams=s.val()||{};
- applyTeams(teams);
- syncCatalog();
- render();
-},()=>{});
+ document.body.textContent="QA V001: tablero disponible únicamente dentro del control remoto.";
 
 }
 const fullscreen=$("boardFullscreen");

@@ -1,0 +1,238 @@
+{
+  "p76Equipos": {
+    "catalogo": {
+      "titanes%20qa": {
+        "name": "TITANES QA",
+        "color": "#b91c1c",
+        "teamColor": "#b91c1c",
+        "colour": "#b91c1c",
+        "logo": ""
+      },
+      "halcones%20qa": {
+        "name": "HALCONES QA",
+        "color": "#1d4ed8",
+        "teamColor": "#1d4ed8",
+        "colour": "#1d4ed8",
+        "logo": ""
+      }
+    }
+  },
+  "p76Jugadores": {
+    "catalogos": {
+      "titanes%20qa": {
+        "u13": {
+          "qa-a01": {
+            "id": "qa-a01",
+            "name": "Jugadora A01",
+            "number": "01",
+            "club": "TITANES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-a02": {
+            "id": "qa-a02",
+            "name": "Jugadora A02",
+            "number": "02",
+            "club": "TITANES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-a03": {
+            "id": "qa-a03",
+            "name": "Jugadora A03",
+            "number": "03",
+            "club": "TITANES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-a04": {
+            "id": "qa-a04",
+            "name": "Jugadora A04",
+            "number": "04",
+            "club": "TITANES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-a05": {
+            "id": "qa-a05",
+            "name": "Jugadora A05",
+            "number": "05",
+            "club": "TITANES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-a06": {
+            "id": "qa-a06",
+            "name": "Jugadora A06",
+            "number": "06",
+            "club": "TITANES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-a07": {
+            "id": "qa-a07",
+            "name": "Jugadora A07",
+            "number": "07",
+            "club": "TITANES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-a08": {
+            "id": "qa-a08",
+            "name": "Jugadora A08",
+            "number": "08",
+            "club": "TITANES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-a09": {
+            "id": "qa-a09",
+            "name": "Jugadora A09",
+            "number": "09",
+            "club": "TITANES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-a10": {
+            "id": "qa-a10",
+            "name": "Jugadora A10",
+            "number": "10",
+            "club": "TITANES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-a11": {
+            "id": "qa-a11",
+            "name": "Jugadora A11",
+            "number": "11",
+            "club": "TITANES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-a12": {
+            "id": "qa-a12",
+            "name": "Jugadora A12",
+            "number": "12",
+            "club": "TITANES QA",
+            "category": "U13",
+            "gender": "femenino"
+          }
+        }
+      },
+      "halcones%20qa": {
+        "u13": {
+          "qa-b01": {
+            "id": "qa-b01",
+            "name": "Jugadora B01",
+            "number": "01",
+            "club": "HALCONES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-b02": {
+            "id": "qa-b02",
+            "name": "Jugadora B02",
+            "number": "02",
+            "club": "HALCONES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-b03": {
+            "id": "qa-b03",
+            "name": "Jugadora B03",
+            "number": "03",
+            "club": "HALCONES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-b04": {
+            "id": "qa-b04",
+            "name": "Jugadora B04",
+            "number": "04",
+            "club": "HALCONES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-b05": {
+            "id": "qa-b05",
+            "name": "Jugadora B05",
+            "number": "05",
+            "club": "HALCONES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-b06": {
+            "id": "qa-b06",
+            "name": "Jugadora B06",
+            "number": "06",
+            "club": "HALCONES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-b07": {
+            "id": "qa-b07",
+            "name": "Jugadora B07",
+            "number": "07",
+            "club": "HALCONES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-b08": {
+            "id": "qa-b08",
+            "name": "Jugadora B08",
+            "number": "08",
+            "club": "HALCONES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-b09": {
+            "id": "qa-b09",
+            "name": "Jugadora B09",
+            "number": "09",
+            "club": "HALCONES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-b10": {
+            "id": "qa-b10",
+            "name": "Jugadora B10",
+            "number": "10",
+            "club": "HALCONES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-b11": {
+            "id": "qa-b11",
+            "name": "Jugadora B11",
+            "number": "11",
+            "club": "HALCONES QA",
+            "category": "U13",
+            "gender": "femenino"
+          },
+          "qa-b12": {
+            "id": "qa-b12",
+            "name": "Jugadora B12",
+            "number": "12",
+            "club": "HALCONES QA",
+            "category": "U13",
+            "gender": "femenino"
+          }
+        }
+      }
+    },
+    "entrenadores": {
+      "titanes%20qa": {
+        "u13": {
+          "id": "qa-coach-a",
+          "name": "Entrenador A QA"
+        }
+      },
+      "halcones%20qa": {
+        "u13": {
+          "id": "qa-coach-b",
+          "name": "Entrenador B QA"
+        }
+      }
+    }
+  }
+}
