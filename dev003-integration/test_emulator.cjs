@@ -1,0 +1,62 @@
+const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('node:assert/strict'),{performance}=require('node:perf_hooks');
+const P=require('./partition.js');
+const {initializeApp,deleteApp}=require('firebase/app');
+const {getAuth,connectAuthEmulator,createUserWithEmailAndPassword,signInWithEmailAndPassword}=require('firebase/auth');
+const {getDatabase,connectDatabaseEmulator,ref,get,set,update,runTransaction,onValue,goOffline}=require('firebase/database');
+const project=P.PROJECT,ns=project+'-default-rtdb',scope='dev003int-benchmark',ui='dev003int-browser01',prep='dev003int-prepare01',other='dev003int-isolated01';
+const base=P.scopePath(scope),bref='pd76BaselineV1/'+scope,hot=base+'/operacion';
+const password='Fixture-only-2026!',emailA='operator-a@example.test',emailB='operator-b@example.test',emailV='viewer@example.test';
+const testResults=[],measurements=[];const clients=[];
+const now=Date.now(),MATCH='match-001',Q='Q4';
+function client(name){const app=initializeApp({apiKey:'demo-api-key',projectId:project,databaseURL:'https://'+ns+'.firebaseio.com'},name),auth=getAuth(app);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});const db=getDatabase(app);connectDatabaseEmulator(db,'127.0.0.1',9000);const c={app,auth,db};clients.push(c);return c}
+async function create(c,email){try{return (await createUserWithEmailAndPassword(c.auth,email,password)).user.uid}catch(e){if(e.code!=='auth/email-already-in-use')throw e;return (await signInWithEmailAndPassword(c.auth,email,password)).user.uid}}
+async function adminPut(p,val){const url='http://127.0.0.1:9000/'+p+'.json?ns='+ns;const r=await fetch(url,{method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify(val)});if(!r.ok)throw Error('Emulator seed '+r.status+' '+await r.text())}
+function roster(side){return {team:side==='home'?'TALENTO HUMANO':'TEJONES PEÑAFLOR',category:'U13',gender:'femenino',locked:true,players:Array.from({length:12},(_,i)=>({id:(side==='home'?'h':'a')+(i+1),number:String(i+1).padStart(2,'0'),name:'FICTICIO '+side+' '+(i+1)}))}}
+function fixture(match=MATCH,quarter=4,inflate=true){const home=roster('home'),away=roster('away');const f={marcador:{p76PeriodMatchId:match,q:quarter,homeScore:0,awayScore:0,homeFouls:0,awayFouls:0,homeTimeouts:0,awayTimeouts:0,clockRunning:false,clockRemainingMs:300000,clockSeconds:300,shotClockRunning:false,shotClockRemainingMs:24000,shotClockSeconds:24,shotClockSide:'home',ballControlTeam:'home',possession:'home',throwInTeam:'none',p76FirstClockStarted:true,scoreboardVisible:true,p76PeriodClosed:false,breakActive:false,homeColor:'#ad1926',awayColor:'#0754a7'},teamIntroOverlay:{homeName:home.team,awayName:away.team,category:'U13',visible:false},p76Jugadores:{partidoActual:{id:match,started:true,category:'U13',gender:'femenino',homeTeam:home.team,awayTeam:away.team},nominas:{[match]:{home,away}},estadisticas:{[match]:{home:{h5:{fouls:5},h4:{fouls:4},h3:{fouls:3}}}}},p76Equipos:{catalogo:{a:{name:home.team},b:{name:away.team}}}};
+ if(inflate){f.p76Equipos.catalogo.fixtureLarge='x'.repeat(256000);f.p76Jugadores.partidosFinalizados={old:{id:'old',chronicleFile:{data:'y'.repeat(256000)}}};f.p76Jugadores.nominas.old={home:{players:[{id:'old',name:'Ficticio'}]}};f.p76Jugadores.estadisticas.old={home:{p:{two:1}}}};
+ return f}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const src=fs.readFileSync(path.join(__dirname,'dist','P76_control_INTEGRACION.html'),'utf8');
+function section(a,b){const i=src.indexOf(a),j=src.indexOf(b,i+a.length);if(i<0||j<0)throw Error('Source anchors missing '+a);return src.slice(i,j)}
+const code=[section('window.p76SetLastPlay=function(game,entry,at){','window.p76PlayLabels='),section('function mainClockMs(game,now=clockNow()){','function pauseAllPatch('),section('const periodKey=current=>','function periodOperation('),section('function basketPatch(game,side,points,now){','async function writeBaskets('),section('window.p76FastPoint=async job=>{','function applyFastAndOne('),'window.p76Timing={periodKey};window.p76MainClock={remaining:mainClockMs};'].join('\n');
+function bridge(client,target,mode){const ctx={window:{},authUser:{uid:client.auth.currentUser.uid},db:client.db,ref:()=>ref(client.db,target),clockNow:()=>now,runTransaction:async(r,cb,opts)=>{
+ let attempts=0,bytesIn=0,bytesOut=0;const start=performance.now();const result=await runTransaction(r,v=>{attempts++;bytesIn+=Buffer.byteLength(JSON.stringify(v??null));let next=cb(v);if(v===null&&next===undefined)next=null;if(next!==undefined)bytesOut+=Buffer.byteLength(JSON.stringify(next));return next},opts);
+ measurements.push({mode,ms:+(performance.now()-start).toFixed(3),attempts,bytesIn,bytesOut,committed:result.committed});return result}};
+ vm.runInNewContext(code,ctx);return {call:job=>ctx.window.p76FastPoint(job),uid:ctx.authUser.uid}}
+const job=(uid,id,points=2,playerId='h1',side='home',extra={})=>({eventId:id,points,side,player:{playerId,dorsal:'01',name:'FICTICIO',context:{id:MATCH,period:Q,at:now,operator:uid,...extra}}});
+const value=async(c,p)=>(await get(ref(c.db,p))).val();
+const summarize=list=>{const sort=list.map(x=>x.ms).sort((a,b)=>a-b),pct=p=>sort[Math.min(sort.length-1,Math.ceil(sort.length*p)-1)];return {n:list.length,p50_ms:pct(.5),p95_ms:pct(.95),max_ms:sort.at(-1),callback_bytes_in:list.reduce((a,x)=>a+x.bytesIn,0),callback_bytes_out:list.reduce((a,x)=>a+x.bytesOut,0),attempts:list.reduce((a,x)=>a+x.attempts,0)}};
+async function check(name,fn){try{await fn();testResults.push({name,status:'PASS'});console.log('PASS',name)}catch(e){testResults.push({name,status:'FAIL',detail:String(e.stack||e).slice(0,1000)});console.log('FAIL',name,e.message)}}
+async function denied(p){let ok=false;try{await p}catch(e){ok=/permission|denied/i.test(e.code+' '+e.message)}assert.ok(ok,'Expected permission denied')}
+(async()=>{
+ const a=client('operatorA'),b=client('operatorB'),v=client('viewer'),anon=client('anon');const [ua,ub,uv]=await Promise.all([create(a,emailA),create(b,emailB),create(v,emailV)]);
+ for(const s of [scope,ui,prep])await adminPut('acl/'+s,{[ua]:'operator',[ub]:'operator',[uv]:'viewer'});
+ await adminPut('acl/'+other,{[ub]:'operator'});
+ const init=fixture();await adminPut(bref,init);await adminPut(base,P.split(init));await adminPut(P.scopePath(other),P.split(fixture('other-1',1,false)));
+ const raw=bridge(a,bref,'baseline'),fast=bridge(a,hot,'optimized'),fastB=bridge(b,hot,'concurrent');
+ await check('Unauthorized root read and writes are rejected',async()=>{await denied(get(ref(anon.db,hot+'/marcador')));await denied(set(ref(anon.db,hot+'/marcador/homeScore'),9));await denied(get(ref(a.db,'/')));await denied(set(ref(a.db,'globalSentinel'),1))});
+ await check('Viewer marker read, writes and private stats denied',async()=>{assert.equal((await value(v,hot+'/marcador')).homeScore,0);await denied(set(ref(v.db,hot+'/marcador/homeScore'),9));await denied(get(ref(v.db,hot+'/p76Jugadores/estadisticas/'+MATCH)));await denied(set(ref(v.db,base+'/meta/overlayConfig'),{sponsors:[{name:'x'}]}))});
+ await check('Scope isolation',async()=>{await denied(get(ref(a.db,P.scopePath(other)+'/operacion/marcador')));await denied(set(ref(a.db,P.scopePath(other)+'/operacion/marcador/homeScore'),999))});
+ // Warm both, then interleave identical workloads against independent namespaces.
+ await check('A/B 24 actual Firebase transactions per variant, identical results',async()=>{
+  assert.equal(await raw.call(job(ua,'warm')),true);assert.equal(await fast.call(job(ua,'warm')),true);measurements.length=0;
+  for(let i=0;i<24;i++){const j=job(ua,'evt-'+i,(i%3)+1,i%2?'h2':'h1');if(i%2){assert.equal(await fast.call(j),true);assert.equal(await raw.call(j),true)}else{assert.equal(await raw.call(j),true);assert.equal(await fast.call(j),true)}}
+  const before=await value(a,bref),after=P.join(await value(a,base));assert.deepEqual(after.marcador,before.marcador);assert.deepEqual(after.p76Jugadores.estadisticas,before.p76Jugadores.estadisticas);
+ });
+ const comparison={baseline:summarize(measurements.filter(x=>x.mode==='baseline')),optimized:summarize(measurements.filter(x=>x.mode==='optimized'))};
+ await check('Operational callback bytes reduced and catalog unchanged',async()=>{assert.ok(comparison.optimized.callback_bytes_in<comparison.baseline.callback_bytes_in*.2,JSON.stringify(comparison));assert.deepEqual((await value(a,base+'/meta/p76Equipos')),init.p76Equipos);assert.deepEqual((await value(a,base+'/archivo/p76Jugadores/estadisticas/old')),init.p76Jugadores.estadisticas.old)});
+ await check('Two operators, 10 concurrent distinct plays, one receipt each',async()=>{const before=(await value(a,hot+'/marcador')).homeScore;const r=await Promise.all(Array.from({length:10},(_,i)=>(i%2?fastB:fast).call(job(i%2?ub:ua,'concurrent-'+i))));assert.ok(r.every(Boolean),JSON.stringify(r));const m=await value(a,hot+'/marcador');assert.equal(m.homeScore,before+20);assert.equal(Object.keys(m.p76ScoreReceipts).filter(k=>k.startsWith('concurrent-')).length,10)});
+ await check('Identical replay and conflicting replay are safe',async()=>{const old=(await value(a,hot+'/marcador')).homeScore;assert.equal(await fast.call(job(ua,'duplicate')),true);assert.equal(await fast.call(job(ua,'duplicate')),true);assert.equal(await fast.call(job(ua,'duplicate',3)),false);assert.equal(await fastB.call(job(ub,'duplicate')),false);assert.equal((await value(a,hot+'/marcador')).homeScore,old+2)});
+ await check('Wrong match, period or excluded player cannot change score',async()=>{const old=(await value(a,hot+'/marcador')).homeScore;assert.equal(await fast.call(job(ua,'wrong-match',2,'h1','home',{id:'wrong'})),false);assert.equal(await fast.call(job(ua,'wrong-period',2,'h1','home',{period:'Q2'})),false);assert.equal(await fast.call(job(ua,'excluded',2,'h5')),false);assert.equal((await value(a,hot+'/marcador')).homeScore,old)});
+ await check('SDK listener receives confirmed score from another authenticated client',async()=>{const old=(await value(a,hot+'/marcador')).homeScore;let stop;try{const wait=new Promise((res,rej)=>{const t=setTimeout(()=>rej(Error('listener timeout')),12000);stop=onValue(ref(b.db,hot+'/marcador/homeScore'),s=>{if(s.val()===old+3){clearTimeout(t);res()}},rej)});assert.equal(await fast.call(job(ua,'remote',3)),true);await wait}finally{stop?.()}});
+ await check('Stale direct write to non-current match denied by rules',async()=>{await denied(set(ref(a.db,hot+'/p76Jugadores/estadisticas/old/home/x'),{two:1}))});
+ await check('Finish archive and next-match partition transform, applied as real transaction',async()=>{
+  const result=await runTransaction(ref(a.db,base),d=>{if(!d)return null;const l=P.join(d);l.p76Jugadores.ultimoPartidoFinalizado={id:MATCH};l.p76Jugadores.partidoActual={id:'prep-new',started:false};l.marcador={q:1,homeScore:0,awayScore:0};return P.split(l)},{applyLocally:false});assert.ok(result.committed);
+  assert.equal(await value(a,hot+'/p76Jugadores/estadisticas/'+MATCH),null);assert.ok((await value(a,base+'/archivo/p76Jugadores/estadisticas/'+MATCH)).home.__team.scoreEvents.remote);assert.equal(await fast.call(job(ua,'late')),false);
+ });
+ await check('Scope-specific shared overlay config',async()=>{const config={sponsors:[{name:'Sponsor ficticio'}],mvp:{name:'MVP ficticio',number:'26'}};await set(ref(a.db,base+'/meta/overlayConfig'),config);assert.deepEqual(await value(v,base+'/meta/overlayConfig'),config);assert.equal(await value(b,P.scopePath(other)+'/meta/overlayConfig'),null)});
+ await adminPut(P.scopePath(ui),P.split(fixture('match-browser',1,false)));
+ const preparing=fixture('preparacion',1,false);preparing.p76Jugadores.partidoActual={id:'preparacion',started:false};delete preparing.marcador.p76PeriodMatchId;delete preparing.p76Jugadores.estadisticas;preparing.p76Jugadores.nominas={};await adminPut(P.scopePath(prep),P.split(preparing));
+ const report={mode:'Firebase SDK + Realtime Database and Auth emulators; no remote project',comparison,measurements,testResults,passed:testResults.filter(x=>x.status==='PASS').length,failed:testResults.filter(x=>x.status==='FAIL').length};
+ fs.writeFileSync(path.join(__dirname,'emulator_results.json'),JSON.stringify(report,null,2));console.log('EMULATOR_REPORT',JSON.stringify({comparison,passed:report.passed,failed:report.failed}));if(report.failed)process.exitCode=1;
+})().catch(e=>{console.error(e);process.exitCode=2}).finally(async()=>{for(const c of clients){goOffline(c.db);await deleteApp(c.app)}});

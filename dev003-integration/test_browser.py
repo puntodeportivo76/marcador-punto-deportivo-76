@@ -1,0 +1,139 @@
+"""Real Chrome + Firebase emulators against the full control (not the mock preview)."""
+import functools,json,os,threading,time,urllib.request,urllib.parse
+from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+from pathlib import Path
+from selenium import webdriver
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait,Select
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.chrome.service import Service
+import shutil
+ROOT=Path(__file__).resolve().parent
+OUT=ROOT/'browser_evidence';OUT.mkdir(exist_ok=True)
+class Handler(SimpleHTTPRequestHandler):
+ def log_message(self,*a): pass
+server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Handler,directory=str(ROOT/'dist')))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+url='http://127.0.0.1:'+str(server.server_port)+'/'
+scope='dev003int-browser01';prep='dev003int-prepare01';base='pd76IntegrationV1/'+scope;hot=base+'/operacion'
+ns='demo-pd76-integration-default-rtdb'
+def dbvalue(path):
+ req=urllib.request.Request('http://127.0.0.1:9000/'+urllib.parse.quote(path,safe='/')+'.json?ns='+ns,headers={'Authorization':'Bearer owner'})
+ with urllib.request.urlopen(req,timeout=5) as r:return json.load(r)
+def dbupdate(path,obj):
+ req=urllib.request.Request('http://127.0.0.1:9000/'+urllib.parse.quote(path,safe='/')+'.json?ns='+ns,method='PATCH',headers={'Authorization':'Bearer owner','Content-Type':'application/json'},data=json.dumps(obj).encode())
+ with urllib.request.urlopen(req,timeout=5) as r:return json.load(r)
+results=[];drivers=[];d=None
+def driver():
+ opt=Options()
+ for x in ['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--window-size=1440,900','--no-first-run','--disable-sync','--log-level=3']:opt.add_argument(x)
+ opt.set_capability('goog:loggingPrefs',{'browser':'ALL'})
+ c=webdriver.Chrome(service=Service(shutil.which('chromedriver')) if shutil.which('chromedriver') else Service(),options=opt)
+ c.execute_cdp_cmd('Network.enable',{});c.execute_cdp_cmd('Network.setBlockedURLs',{'urls':['https://*','wss://*']})
+ drivers.append(c);return c
+def wait(fn,seconds=18):return WebDriverWait(d,seconds,poll_frequency=.2).until(lambda _:fn())
+def elem(q):return d.find_element(By.CSS_SELECTOR,q)
+def click(q):wait(lambda:elem(q).is_displayed() and elem(q).is_enabled());elem(q).click()
+def tab(n):click('#p76Tabs [data-tab="'+str(n)+'"]')
+def text(q):return elem(q).text
+def show(q):return elem(q).is_displayed()
+def eq(a,b):assert a==b,(a,b)
+def ready(score=0):
+ wait(lambda:show('#remotePanel'));tab(1);wait(lambda:len(d.find_elements(By.CSS_SELECTOR,'#p76QuickPlays [data-player]'))==12 and show('#p76QuickPlays'))
+ wait(lambda:text('#p76RegisterHomeScore')==str(score))
+def login(email):
+ wait(lambda:show('#authEmail'));elem('#authEmail').send_keys(email);elem('#authPassword').send_keys('Fixture-only-2026!');click('#loginBtn');wait(lambda:show('#remotePanel'))
+def select_player(p):click('#p76QuickPlays [data-player="'+p+'"]')
+def play(kind):click('#p76QuickPlays [data-kind="'+kind+'"]')
+def is_state(p,state):return elem('#p76QuickPlays [data-player="'+p+'"]').get_attribute('data-foul-state')==state
+def marker():return dbvalue(hot+'/marcador')
+def waitdb(pred):wait(lambda:pred(marker()))
+def record(name,fn):
+ try:fn();results.append({'name':name,'status':'PASS'});print('PASS',name,flush=True)
+ except Exception as e:
+  results.append({'name':name,'status':'FAIL','detail':str(e)[:1500]});print('FAIL',name,str(e)[:300],flush=True)
+  if d:
+   d.save_screenshot(str(OUT/('failed_'+str(len(results))+'.png')))
+   (OUT/('failed_'+str(len(results))+'_browser.json')).write_text(json.dumps(d.get_log('browser'),indent=2))
+def shot_value(x):return marker().get('shotClockSeconds')==x
+try:
+ d=driver();d.get(url+'P76_control_INTEGRACION.html?prueba='+scope+'&puntosRapidos=1')
+ def initial():
+  login('operator-a@example.test');ready();wait(lambda:d.execute_script('return window.p76LabOnline===true'))
+  eq(len(d.find_elements(By.CSS_SELECTOR,'#p76QuickPlays [data-player] .p76-dev003-fouls i')),60)
+  eq(len(d.find_elements(By.CSS_SELECTOR,'[data-player="h3"] i.confirmed')),3);assert is_state('h4','warning');assert is_state('h5','excluded')
+  d.save_screenshot(str(OUT/'control_real.png'))
+ record('Login, live roster jerseys and confirmed fouls (full control)',initial)
+ def points():
+  select_player('h1');play('2');waitdb(lambda m:m.get('homeScore')==2);wait(lambda:text('#p76RegisterHomeScore')=='2')
+  stats=dbvalue(hot+'/p76Jugadores/estadisticas/match-browser/home')
+  eq(stats['h1']['two'],1);eq(len(stats['__team']['scoreEvents']),1)
+  eq(len(marker()['p76ScoreReceipts']),1)
+ record('Real score action atomic with player statistics and receipt',points)
+ def foul():
+  select_player('h4');play('personal');wait(lambda:show('#p76FoulDialog'));Select(elem('#p76FoulPenalty')).select_by_value('throwIn');click('#p76FoulConfirm')
+  wait(lambda:dbvalue(hot+'/p76Jugadores/estadisticas/match-browser/home/h4/fouls')==5);wait(lambda:is_state('h4','excluded'))
+  assert not elem('#p76QuickPlays [data-kind="2"]').is_enabled()
+ record('Fifth personal foul persists and excludes player',foul)
+ def clocks():
+  click('#p76QuickPlays [data-p76-original="p76Shot14"]');waitdb(lambda m:m.get('shotClockSeconds')==14)
+  click('#p76QuickPlays [data-p76-original="p76Shot24"]');waitdb(lambda m:m.get('shotClockSeconds')==24)
+  click('#p76QuickPlays [data-p76-original="p76PauseAll"]');waitdb(lambda m:m.get('clockRunning') is True)
+  time.sleep(1.2);click('#p76QuickPlays [data-p76-original="p76PauseAll"]');waitdb(lambda m:m.get('clockRunning') is False)
+  assert 0<marker()['clockRemainingMs']<300000
+ record('Actual clock resume, pause, 14 and 24 seconds persisted',clocks)
+ def offline():
+  old=marker()['homeScore'];d.execute_script('window.p76LabNetwork.offline()');wait(lambda:d.execute_script('return window.p76LabOnline===false'))
+  select_player('h2');play('3');time.sleep(.4);eq(marker()['homeScore'],old)
+  assert d.execute_script('return Object.keys(localStorage).some(k=>k.includes(":puntos:"))')
+  d.execute_script('window.p76LabNetwork.online()');wait(lambda:d.execute_script('return window.p76LabOnline===true'))
+  waitdb(lambda m:m.get('homeScore')==old+3);wait(lambda:text('#p76RegisterHomeScore')==str(old+3))
+  wait(lambda:not d.execute_script('return Object.keys(localStorage).some(k=>k.includes(":puntos:"))'))
+ record('Offline queue and exactly-once reconnection',offline)
+ def subscriptions():
+  m=d.execute_script('return window.p76LabMetrics()');assert m['logical']>m['rawSubscriptions']>0,m
+  assert all(x['path'] not in [base,'/'+base] for x in m['paths']),m
+  (OUT/'listeners.json').write_text(json.dumps(m,indent=2));d.save_screenshot(str(OUT/'control_after_actions.png'))
+ record('Shared subscriptions: logical consumers versus SDK subscriptions',subscriptions)
+ main=d.current_window_handle
+ def overlay():
+  d.switch_to.new_window('tab');d.get(url+'P76_overlays_INTEGRACION.html?modo=dev&prueba='+scope)
+  wait(lambda:show('#stage'));wait(lambda:str(marker()['homeScore']) in text('#stage'))
+  assert show('.scorebar');d.save_screenshot(str(OUT/'overlay_connected.png'))
+ record('Read-only overlay synchronizes actual marker via same authenticated origin',overlay)
+ overlay_tab=d.current_window_handle
+ def shared():
+  d.switch_to.new_window('tab');conf=d.current_window_handle;d.get(url+'P76_overlays_INTEGRACION.html?modo=dev&config=1&prueba='+scope)
+  wait(lambda:show('#configPanel') and show('#stage'));time.sleep(.4)
+  elem('[name=sponsors]').clear();elem('[name=sponsors]').send_keys('Auspiciador de prueba');elem('[name=mvp_name]').send_keys('MVP FICTICIO');elem('[name=mvp_number]').send_keys('26')
+  click('#configForm button[type=submit]');wait(lambda:dbvalue(base+'/meta/overlayConfig') is not None)
+  eq(dbvalue(base+'/meta/overlayConfig')['mvp']['name'],'MVP FICTICIO')
+  d.close();d.switch_to.window(overlay_tab)
+ record('Overlay configuration persisted by explicit authorized config mode',shared)
+ def finish():
+  d.switch_to.window(main);tab(0);click('#p76AdministrativeClose');wait(lambda:show('#p76AdministrativeReason'));elem('#p76AdministrativeReason').send_keys('Cierre QA ficticio');click('#p76MatchDialogConfirm')
+  waitdb(lambda m:m.get('p76ClearedAfterFinish') is True);eq(dbvalue(hot+'/p76Jugadores/estadisticas/match-browser'),None)
+  assert dbvalue(base+'/archivo/p76Jugadores/estadisticas/match-browser/home/h1/two')==1
+  assert marker().get('p76PublicResult',{}).get('teamStats') is not None
+  d.switch_to.window(overlay_tab);wait(lambda:elem('#stage').get_attribute('data-mode')=='cierre');wait(lambda:'mvp ficticio' in text('#stage').casefold() and 'auspiciador de prueba' in text('#stage').casefold())
+  d.save_screenshot(str(OUT/'overlay_final.png'))
+ record('Actual administrative close, archive and synchronized final MVP/sponsors',finish)
+ def preparation():
+  d.switch_to.new_window('tab');d.get(url+'P76_control_INTEGRACION.html?prueba='+prep+'&puntosRapidos=1');wait(lambda:show('#remotePanel'));tab(0)
+  btn=wait(lambda:next((x for x in d.find_elements(By.TAG_NAME,'button') if 'Preparar prueba 12 / 12' in x.text and x.is_displayed()),False));btn.click();wait(lambda:show('#p76MatchDialogConfirm'));click('#p76MatchDialogConfirm')
+  path='pd76IntegrationV1/'+prep+'/operacion';wait(lambda:dbvalue(path+'/p76Jugadores/partidoActual').get('started') is True)
+  curr=dbvalue(path+'/p76Jugadores/partidoActual');eq(len(dbvalue(path+'/p76Jugadores/nominas/'+curr['id']+'/home/players')),12)
+  tab(1);wait(lambda:show('#p76QuickPlays') and len(d.find_elements(By.CSS_SELECTOR,'#p76QuickPlays [data-player]'))==12)
+ record('Real preparation of a fresh 12/12 match through the UI',preparation)
+finally:
+ if d:
+  try:(OUT/'browser_logs.json').write_text(json.dumps(d.get_log('browser'),indent=2))
+  except Exception:pass
+ for c in drivers:
+  try:c.quit()
+  except:pass
+ server.shutdown()
+ report={'mode':'real Chrome + real Firebase SDK / Auth and RTDB emulators, synthetic data only','passed':sum(t['status']=='PASS' for t in results),'failed':sum(t['status']=='FAIL' for t in results),'results':results}
+ (ROOT/'browser_results.json').write_text(json.dumps(report,indent=2));print('BROWSER_REPORT',json.dumps(report),flush=True)
+if not results or report['failed']:raise SystemExit(1)

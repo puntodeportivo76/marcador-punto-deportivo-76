@@ -1,0 +1,31 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "acl": { ".read": false, ".write": false },
+    "pd76IntegrationV1": {
+      "$scope": {
+        ".read": "auth != null && root.child('acl').child($scope).child(auth.uid).val() === 'operator'",
+        ".write": "auth != null && root.child('acl').child($scope).child(auth.uid).val() === 'operator' && $scope.beginsWith('dev003int-')",
+        "operacion": {
+          "marcador": { ".read": "auth != null && root.child('acl').child($scope).child(auth.uid).val() === 'viewer'" },
+          "teamIntroOverlay": { ".read": "auth != null && root.child('acl').child($scope).child(auth.uid).val() === 'viewer'" },
+          "p76Jugadores": {
+            "estadisticas": { "$match": { ".validate": "newData.parent().parent().child('partidoActual/id').val() === $match" } },
+            "nominas": { "$match": { ".validate": "newData.parent().parent().child('partidoActual/id').val() === $match || (!newData.parent().parent().child('partidoActual/id').exists() && $match === 'preparacion')" } },
+            "sincronizacion": { "$match": { ".validate": "newData.parent().parent().child('partidoActual/id').val() === $match" } }
+          }
+        },
+        "meta": {
+          "overlayConfig": { ".read": "auth != null && root.child('acl').child($scope).child(auth.uid).val() === 'viewer'" }
+        }
+      }
+    },
+    "pd76BaselineV1": {
+      "$scope": {
+        ".read": "auth != null && root.child('acl').child($scope).child(auth.uid).val() === 'operator'",
+        ".write": "auth != null && root.child('acl').child($scope).child(auth.uid).val() === 'operator' && $scope.beginsWith('dev003int-')"
+      }
+    }
+  }
+}

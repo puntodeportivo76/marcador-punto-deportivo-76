@@ -1,0 +1,57 @@
+name: PD76 DEV002-003 integración emulada (sin deploy)
+on:
+  push:
+    branches: ['dev/003-control-overlays-lab']
+    paths: ['dev003-integration/**','.github/workflows/dev003-integration.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: dev003-integration
+    env:
+      CI: 'true'
+      FIREBASE_CLI_DISABLE_UPDATE_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Generar candidato y validar particiones
+        run: |
+          python3 build.py ../dev003-ui/candidate dist
+          python3 check_generated.py
+          node test_partition.cjs
+      - name: Instalar SDK y emuladores fijados
+        run: |
+          npm install --no-audit --no-fund
+          node build_sdk.cjs
+          python3 -m pip install selenium==4.27.1
+      - name: Firebase Auth y RTDB locales, benchmark y Selenium
+        run: |
+          test "$(node -p "require('./partition.js').PROJECT")" = "demo-pd76-integration"
+          npx --no-install firebase emulators:exec --only auth,database --project demo-pd76-integration 'node test_emulator.cjs; n=$?; python3 test_browser.py; p=$?; test "$n" -eq 0 && test "$p" -eq 0'
+      - name: Exportar resultados observados
+        if: always()
+        run: python3 evidence_junit.py
+      - name: Guardar evidencias y candidato
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PD76-DEV003-INTEGRACION-Evidencias
+          path: |
+            dev003-integration/*_results.json
+            dev003-integration/PD76_DEV003_INTEGRACION_junit.xml
+            dev003-integration/browser_evidence
+            dev003-integration/database-debug.log
+            dev003-integration/firebase-debug.log
+            dev003-integration/dist
+          retention-days: 14

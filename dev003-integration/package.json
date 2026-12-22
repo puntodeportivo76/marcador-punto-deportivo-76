@@ -1,0 +1,11 @@
+{
+  "name":"pd76-integration-emulator",
+  "private":true,
+  "version":"1.0.0",
+  "type":"commonjs",
+  "dependencies":{
+    "firebase":"12.6.0",
+    "firebase-tools":"14.26.0",
+    "esbuild":"0.25.12"
+  }
+}
