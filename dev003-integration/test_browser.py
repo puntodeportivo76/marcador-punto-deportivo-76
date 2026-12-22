@@ -103,7 +103,7 @@ try:
   click('.p76-and-one-free [data-result=made]')
   waitdb(lambda m:m.get('homeScore')==old+3 and not m.get('p76AndOnePending'))
   eq(dbvalue(stat+'/home/h2/ft'),1)
-  click('#p76QuickPlays [data-kind=undo]');click('[data-command=undoAll]')
+  click('#p76RegisterUndo');click('[data-command=undoAll]')
   waitdb(lambda m:m.get('homeScore')==old and m.get('awayFouls')==old_fouls)
   eq(dbvalue(stat+'/away/a1/fouls'),0);eq(dbvalue(stat+'/home/h2/two'),0)
  record('Atomic canasta + falta, free throw, and full undo via real UI',compound)
