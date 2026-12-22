@@ -28,6 +28,7 @@ def sdk(s):
     return s
 control=sdk((BASE/'P76_control_DEV003_UI_LAB.html').read_text())
 control=once(control,'<head>','<head>'+CSP)
+control=once(control,"if(a[0]==='p76V2'&&a[1]==='pruebasControlB4043'&&a[2]===window.p76B4043Scope)return 'laboratorio:/'+a.slice(3).join('/')","if(a[0]==='pd76IntegrationV1'&&a[1]===window.p76B4043Scope)return 'laboratorio:/'+a.slice(2).join('/')")
 # Change markup URL scope handler before any SDK calls. Preserve strict per-scope prefixes.
 control=once(control,'</script>\n<script>\n(function(){\n const key=name', '</script><script src="partition.js"></script><script src="adapter.js"></script>\n<script>\n(function(){\n const key=name')
 control=rx(control,r'const ref=\(database,path=\'\'\)=>\{const key=String\(path\|\|\'\'\).*?\};', "const ref=(database,path='')=>window.p76LabRef(firebaseRef,database,path);",12)
@@ -43,6 +44,9 @@ const db=getDatabase(app);connectDatabaseEmulator(db,'127.0.0.1',9000);window.p7
 control=once(control,'const result=await runTransaction(ref(db),data=>{\n   if(data===null)return null;\n   const players=data.p76Jugadores||{},intro=data.teamIntroOverlay||{},live=data.marcador||{};', 'const result=await window.p76LabColdTx(runTransaction,firebaseRef,db,data=>{\n   if(data===null)return null;\n   const players=data.p76Jugadores||{},intro=data.teamIntroOverlay||{},live=data.marcador||{};')
 control=once(control,'const root=ref(db);\n  const result=await runTransaction(root,data=>{','const result=await window.p76LabColdTx(runTransaction,firebaseRef,db,data=>{')
 control=control.replace("['','Raíz']","['','Operación activa']")
+# Embedded scoreboard consumes the parent's already subscribed snapshot.
+control=once(control,"frame.src='P76_tablero_publico.html?embedded=1&rev=registro';","frame.src='P76_overlays_INTEGRACION.html?modo=embed&vista=marcador&prueba='+encodeURIComponent(window.p76B4043Scope);")
+control=once(control,'href="control-publicidad.html"','href="#" onclick="window.open(\'P76_overlays_INTEGRACION.html?modo=dev&config=1&prueba=\'+encodeURIComponent(window.p76B4043Scope),\'_blank\',\'noopener\');return false"')
 # local UI test identifier: no remote hosting.
 control=once(control,'window.p76B4043Scope=\'\';','window.p76B4043Scope=\'\';')
 # Honest display of latest layout; expose diagnostics and overlay config, not credentials.
@@ -55,6 +59,11 @@ for old in ['https://www.gstatic.com/firebasejs/','p76---desarrollo','AIzaSy','p
 (OUT/'P76_control_INTEGRACION.html').write_text(control)
 overlay=sdk((BASE/'P76_overlays_DEV003_UI_LAB.html').read_text())
 overlay=once(overlay,'<head>','<head>'+CSP)
+overlay=once(overlay,"const demo=qs.get('modo')!=='dev';","const embed=qs.get('modo')==='embed';const demo=!embed&&qs.get('modo')!=='dev';")
+overlay=once(overlay,"if(demo){initDemo(vista);render()}else startDev();",'''if(embed){
+ if(!validScope||!devHost||window.parent===window){fail('Vista integrada requiere control local');}
+ else{window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='p76-board-state')return;const message=event.data;game=message.snapshot||{};teams=message.teams||{};offset=Number(message.offset)||0;online=message.connected===true;ready=message.ready===true&&!message.readError&&online;render()});window.parent.postMessage({type:'p76-board-ready'},location.origin);}
+}else if(demo){initDemo(vista);render()}else startDev();''')
 overlay=once(overlay,"const devHost=['demo-pd76-integration.web.app','demo-pd76-integration.firebaseapp.com','p76-desarrollo.web.app','localhost','127.0.0.1'].includes(location.hostname);", "const devHost=['localhost','127.0.0.1'].includes(location.hostname);")
 overlay=once(overlay,"const {getAuth,onAuthStateChanged}=await import('./sdk/firebase-auth.js');","const {getAuth,connectAuthEmulator,onAuthStateChanged}=await import('./sdk/firebase-auth.js');")
 overlay=once(overlay,"const {getDatabase,ref,onValue}=await import('./sdk/firebase-database.js');","const {getDatabase,connectDatabaseEmulator,ref,onValue,set}=await import('./sdk/firebase-database.js');")

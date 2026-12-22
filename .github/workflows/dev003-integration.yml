@@ -30,6 +30,8 @@ jobs:
           python3 build.py ../dev003-ui/candidate dist
           python3 check_generated.py
           node test_partition.cjs
+          node test_adapter.cjs
+          node test_timing.cjs
       - name: Instalar SDK y emuladores fijados
         run: |
           npm install --no-audit --no-fund
@@ -38,7 +40,7 @@ jobs:
       - name: Firebase Auth y RTDB locales, benchmark y Selenium
         run: |
           test "$(node -p "require('./partition.js').PROJECT")" = "demo-pd76-integration"
-          npx --no-install firebase emulators:exec --only auth,database --project demo-pd76-integration 'node test_emulator.cjs; n=$?; python3 test_browser.py; p=$?; test "$n" -eq 0 && test "$p" -eq 0'
+          timeout 540s npx --no-install firebase emulators:exec --only auth,database --project demo-pd76-integration 'timeout 180s node test_emulator.cjs; n=$?; timeout 240s python3 test_browser.py; p=$?; test "$n" -eq 0 && test "$p" -eq 0'
       - name: Exportar resultados observados
         if: always()
         run: python3 evidence_junit.py

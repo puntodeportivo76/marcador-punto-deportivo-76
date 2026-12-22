@@ -50,12 +50,13 @@ def is_state(p,state):return elem('#p76QuickPlays [data-player="'+p+'"]').get_at
 def marker():return dbvalue(hot+'/marcador')
 def waitdb(pred):wait(lambda:pred(marker()))
 def record(name,fn):
- try:fn();results.append({'name':name,'status':'PASS'});print('PASS',name,flush=True)
+ try:fn();results.append({'name':name,'status':'PASS'});print('PASS',name,flush=True);return True
  except Exception as e:
   results.append({'name':name,'status':'FAIL','detail':str(e)[:1500]});print('FAIL',name,str(e)[:300],flush=True)
   if d:
    d.save_screenshot(str(OUT/('failed_'+str(len(results))+'.png')))
    (OUT/('failed_'+str(len(results))+'_browser.json')).write_text(json.dumps(d.get_log('browser'),indent=2))
+  return False
 def shot_value(x):return marker().get('shotClockSeconds')==x
 try:
  d=driver();d.get(url+'P76_control_INTEGRACION.html?prueba='+scope+'&puntosRapidos=1')
@@ -64,7 +65,7 @@ try:
   eq(len(d.find_elements(By.CSS_SELECTOR,'#p76QuickPlays [data-player] .p76-dev003-fouls i')),60)
   eq(len(d.find_elements(By.CSS_SELECTOR,'[data-player="h3"] i.confirmed')),3);assert is_state('h4','warning');assert is_state('h5','excluded')
   d.save_screenshot(str(OUT/'control_real.png'))
- record('Login, live roster jerseys and confirmed fouls (full control)',initial)
+ if not record('Login, live roster jerseys and confirmed fouls (full control)',initial):raise RuntimeError('Initial integration blocked; dependent tests not executed')
  def points():
   select_player('h1');play('2');waitdb(lambda m:m.get('homeScore')==2);wait(lambda:text('#p76RegisterHomeScore')=='2')
   stats=dbvalue(hot+'/p76Jugadores/estadisticas/match-browser/home')
@@ -91,6 +92,29 @@ try:
   waitdb(lambda m:m.get('homeScore')==old+3);wait(lambda:text('#p76RegisterHomeScore')==str(old+3))
   wait(lambda:not d.execute_script('return Object.keys(localStorage).some(k=>k.includes(":puntos:"))'))
  record('Offline queue and exactly-once reconnection',offline)
+ def possession():
+  tab(9);click('#p76Possession');click('button[data-action="stealAway"]');waitdb(lambda m:m.get('ballControlTeam')=='away')
+  eq(marker()['shotClockSeconds'],24);tab(1)
+ record('Real possession transfer preserves separate alternating arrow',possession)
+ def timeout_test():
+  tab(9);click('#p76V57TimeoutHome');click('#p76TimeoutConfirm');waitdb(lambda m:m.get('homeTimeoutRequest') is True)
+  click('#p76V57TimeoutHome');click('#p76TimeoutConfirm');waitdb(lambda m:m.get('timeoutTeam')=='home' and m.get('homeTimeouts')==1)
+  # Synthetic boundary only; the granted timeout above was a real click/transaction.
+  dbupdate(hot+'/marcador',{'timeoutEndAt':int(time.time()*1000)-1});tab(1)
+ record('Real timeout request and grant with persisted balance',timeout_test)
+ def expiry():
+  at=int(time.time()*1000)
+  dbupdate(hot+'/marcador',{'clockRunning':True,'clockEndAt':at+50000,'shotClockRunning':True,'shotClockEndAt':at+800,'shotClockSide':'away','ballControlTeam':'away','timeoutEndAt':None})
+  waitdb(lambda m:bool(m.get('shotClockPendingAt')) and m.get('shotClockSeconds')==0 and m.get('clockRunning') is False)
+  tab(9);click('#p76ShotSwitch');wait(lambda:show('#p76ShotResolution'));Select(elem('#p76ShotResolution')).select_by_value('offensive');click('#p76MatchDialogConfirm')
+  waitdb(lambda m:not m.get('shotClockPendingAt') and m.get('shotClockSeconds')==14 and m.get('ballControlTeam')=='away');tab(1)
+ record('Actual shot-clock expiry with adjudicated offensive rebound and 14 s',expiry)
+ def period():
+  at=int(time.time()*1000);dbupdate(hot+'/marcador',{'clockRunning':True,'clockEndAt':at+600,'shotClockRunning':False,'shotClockEndAt':None,'shotClockPendingAt':None,'shotClockPendingSide':None})
+  waitdb(lambda m:m.get('clockRunning') is False and m.get('clockSeconds')==0)
+  tab(0);click('#v10NextPartido');click('#p76MatchDialogConfirm');waitdb(lambda m:m.get('q')==2)
+  assert marker().get('p76PeriodResults',{}).get('Q1') is not None;tab(1)
+ record('Actual period clock expiration and atomic Q1 close/transition',period)
  def subscriptions():
   m=d.execute_script('return window.p76LabMetrics()');assert m['logical']>m['rawSubscriptions']>0,m
   assert all(x['path'] not in [base,'/'+base] for x in m['paths']),m
