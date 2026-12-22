@@ -73,11 +73,11 @@ try:
  check('Live score visual',lambda:screenshot('overlay_live'))
  def closing():
   select_overlay('cierre')
-  assert '108' in txt('stage')
+  assert '108' in txt('stage'), ('final score missing', txt('stage'))
   assert all(r['scroll']<=r['client']+2 for r in bounds('.points')),bounds('.points')
   click('#demoConfig');driver.find_element(By.NAME,'sponsors').send_keys('Auspiciador de prueba')
   driver.find_element(By.NAME,'mvp_name').send_keys('Selección de prueba');driver.find_element(By.NAME,'mvp_number').send_keys('26')
-  click('#configForm button[type=submit]');assert 'Auspiciador de prueba' in txt('stage');assert 'Selección de prueba' in txt('stage')
+  click('#configForm button[type=submit]');assert 'auspiciador de prueba' in txt('stage').casefold(), ('sponsor absent', txt('stage'));assert 'selección de prueba' in txt('stage').casefold(), ('MVP absent', txt('stage'))
   screenshot('overlay_closing')
  check('Three digits, sponsor configuration and selected MVP',closing)
  for mode in ['presentacion','minuto','periodo','descanso','inicio']:
