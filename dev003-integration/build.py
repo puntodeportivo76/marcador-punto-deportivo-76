@@ -50,6 +50,10 @@ control=once(control,'href="control-publicidad.html"','href="#" onclick="window.
 # local UI test identifier: no remote hosting.
 control=once(control,'window.p76B4043Scope=\'\';','window.p76B4043Scope=\'\';')
 # Honest display of latest layout; expose diagnostics and overlay config, not credentials.
+# Disable the legacy two-stage compound write. Keep the entire validated action in one hot transaction.
+control=once(control,"const useFast=fastPoints&&(request.command==='create'||!!localAndOne(request).job);\n   const saved=await (useFast?saveFastAndOne(request):window.p76AndOne(request));", """if(window.p76LabOnline!==true){status.textContent='Canasta + falta requiere conexión para validar la acción completa.';return false}
+    const saved=await window.p76AndOne(request);""")
+control=once(control,"window.p76FastAndOne=async job=>{\n if(authUser?.uid!==job.player.context.operator)return false;", "window.p76FastAndOne=async job=>{\n  return false; // Legacy two-stage queue: fail closed; do not write marker alone.\n if(authUser?.uid!==job.player.context.operator)return false;")
 control=once(control,'</body>','''<script>
 document.addEventListener('DOMContentLoaded',()=>{const parent=document.getElementById('p76SessionInfo');if(!parent)return;const link=document.createElement('a');link.textContent='Configurar overlays de este laboratorio';link.href='P76_overlays_INTEGRACION.html?modo=dev&config=1&prueba='+encodeURIComponent(window.p76B4043Scope);link.target='_blank';link.rel='noopener';link.style.cssText='color:#ffae60;display:block;margin:.5rem 0';parent.after(link)});
 </script></body>''')

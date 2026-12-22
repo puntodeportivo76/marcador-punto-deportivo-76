@@ -3,7 +3,7 @@ from pathlib import Path
 import json,xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parent
 suites=ET.Element('testsuites',name='PD76 DEV-002/003 laboratorio de integración')
-for file,key in [('partition_results.json','tests'),('adapter_results.json','tests'),('timing_results.json','tests'),('syntax_results.json','checks'),('emulator_results.json','testResults'),('browser_results.json','results')]:
+for file,key in [('partition_results.json','tests'),('adapter_results.json','tests'),('timing_results.json','tests'),('compound_results.json','tests'),('syntax_results.json','checks'),('emulator_results.json','testResults'),('browser_results.json','results')]:
  p=root/file
  if not p.exists():continue
  data=json.loads(p.read_text());rows=data[key]

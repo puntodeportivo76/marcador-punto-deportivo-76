@@ -1,5 +1,5 @@
 """Real Chrome + Firebase emulators against the full control (not the mock preview)."""
-import functools,json,os,threading,time,urllib.request,urllib.parse
+import functools,json,os,threading,time,urllib.request,urllib.parse,traceback
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from pathlib import Path
 from selenium import webdriver
@@ -8,7 +8,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait,Select
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.chrome.service import Service
-import shutil
+import shutil,subprocess,select
 ROOT=Path(__file__).resolve().parent
 OUT=ROOT/'browser_evidence';OUT.mkdir(exist_ok=True)
 class Handler(SimpleHTTPRequestHandler):
@@ -17,13 +17,14 @@ server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Handler,directory=s
 threading.Thread(target=server.serve_forever,daemon=True).start()
 url='http://127.0.0.1:'+str(server.server_port)+'/'
 scope='dev003int-browser01';prep='dev003int-prepare01';base='pd76IntegrationV1/'+scope;hot=base+'/operacion'
-ns='demo-pd76-integration-default-rtdb'
-def dbvalue(path):
- req=urllib.request.Request('http://127.0.0.1:9000/'+urllib.parse.quote(path,safe='/')+'.json?ns='+ns,headers={'Authorization':'Bearer owner'})
- with urllib.request.urlopen(req,timeout=5) as r:return json.load(r)
-def dbupdate(path,obj):
- req=urllib.request.Request('http://127.0.0.1:9000/'+urllib.parse.quote(path,safe='/')+'.json?ns='+ns,method='PATCH',headers={'Authorization':'Bearer owner','Content-Type':'application/json'},data=json.dumps(obj).encode())
- with urllib.request.urlopen(req,timeout=5) as r:return json.load(r)
+if os.environ.get('FIREBASE_DATABASE_EMULATOR_HOST')!='127.0.0.1:9000':raise RuntimeError('Local emulator required')
+fixture=subprocess.Popen(['node',str(ROOT/'fixture_db.cjs')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)
+def fixture_call(op,path,value=None):
+ fixture.stdin.write(json.dumps({'op':op,'path':path,'value':value})+'\n');fixture.stdin.flush()
+ if not select.select([fixture.stdout],[],[],8)[0]:raise RuntimeError('Fixture read timeout')
+ r=json.loads(fixture.stdout.readline());assert r['ok'],r.get('error');return r.get('value')
+def dbvalue(path):return fixture_call('get',path)
+def dbupdate(path,obj):return fixture_call('update',path,obj)
 results=[];drivers=[];d=None
 def driver():
  opt=Options()
@@ -32,9 +33,9 @@ def driver():
  c=webdriver.Chrome(service=Service(shutil.which('chromedriver')) if shutil.which('chromedriver') else Service(),options=opt)
  c.execute_cdp_cmd('Network.enable',{});c.execute_cdp_cmd('Network.setBlockedURLs',{'urls':['https://*','wss://*']})
  drivers.append(c);return c
-def wait(fn,seconds=18):return WebDriverWait(d,seconds,poll_frequency=.2).until(lambda _:fn())
+def wait(fn,seconds=15,msg=""):return WebDriverWait(d,seconds,poll_frequency=.2).until(lambda _:fn(),message=msg)
 def elem(q):return d.find_element(By.CSS_SELECTOR,q)
-def click(q):wait(lambda:elem(q).is_displayed() and elem(q).is_enabled());elem(q).click()
+def click(q):wait(lambda:elem(q).is_displayed() and elem(q).is_enabled(),msg="Visible/enabled: "+q);elem(q).click()
 def tab(n):click('#p76Tabs [data-tab="'+str(n)+'"]')
 def text(q):return elem(q).text
 def show(q):return elem(q).is_displayed()
@@ -43,7 +44,7 @@ def ready(score=0):
  wait(lambda:show('#remotePanel'));tab(1);wait(lambda:len(d.find_elements(By.CSS_SELECTOR,'#p76QuickPlays [data-player]'))==12 and show('#p76QuickPlays'))
  wait(lambda:text('#p76RegisterHomeScore')==str(score))
 def login(email):
- wait(lambda:show('#authEmail'));elem('#authEmail').send_keys(email);elem('#authPassword').send_keys('Fixture-only-2026!');click('#loginBtn');wait(lambda:show('#remotePanel'))
+ wait(lambda:show('#authEmail'));elem('#authEmail').send_keys(email);elem('#authPassword').send_keys(os.environ['PD76_FIXTURE_PASSWORD']);click('#loginBtn');wait(lambda:show('#remotePanel'))
 def select_player(p):click('#p76QuickPlays [data-player="'+p+'"]')
 def play(kind):click('#p76QuickPlays [data-kind="'+kind+'"]')
 def is_state(p,state):return elem('#p76QuickPlays [data-player="'+p+'"]').get_attribute('data-foul-state')==state
@@ -52,7 +53,7 @@ def waitdb(pred):wait(lambda:pred(marker()))
 def record(name,fn):
  try:fn();results.append({'name':name,'status':'PASS'});print('PASS',name,flush=True);return True
  except Exception as e:
-  results.append({'name':name,'status':'FAIL','detail':str(e)[:1500]});print('FAIL',name,str(e)[:300],flush=True)
+  results.append({'name':name,'status':'FAIL','detail':traceback.format_exc()[-3500:]});print('FAIL',name,traceback.format_exc()[-2500:],flush=True)
   if d:
    d.save_screenshot(str(OUT/('failed_'+str(len(results))+'.png')))
    (OUT/('failed_'+str(len(results))+'_browser.json')).write_text(json.dumps(d.get_log('browser'),indent=2))
@@ -92,12 +93,27 @@ try:
   waitdb(lambda m:m.get('homeScore')==old+3);wait(lambda:text('#p76RegisterHomeScore')==str(old+3))
   wait(lambda:not d.execute_script('return Object.keys(localStorage).some(k=>k.includes(":puntos:"))'))
  record('Offline queue and exactly-once reconnection',offline)
+ def compound():
+  old=marker()['homeScore'];old_fouls=marker()['awayFouls'];stat=hot+'/p76Jugadores/estadisticas/match-browser'
+  select_player('h2');click('#p76RegisterAndOne');wait(lambda:show('.p76-and-one-dialog'))
+  Select(elem('.p76-and-one-dialog select[name=defender]')).select_by_value('a1')
+  click('.p76-and-one-dialog [type=submit]')
+  waitdb(lambda m:m.get('homeScore')==old+2 and bool(m.get('p76AndOnePending')))
+  eq(dbvalue(stat+'/away/a1/fouls'),1);eq(marker()['awayFouls'],old_fouls+1);eq(dbvalue(stat+'/home/h2/two'),1)
+  click('.p76-and-one-free [data-result=made]')
+  waitdb(lambda m:m.get('homeScore')==old+3 and not m.get('p76AndOnePending'))
+  eq(dbvalue(stat+'/home/h2/ft'),1)
+  click('#p76QuickPlays [data-kind=undo]');click('[data-command=undoAll]')
+  waitdb(lambda m:m.get('homeScore')==old and m.get('awayFouls')==old_fouls)
+  eq(dbvalue(stat+'/away/a1/fouls'),0);eq(dbvalue(stat+'/home/h2/two'),0)
+ record('Atomic canasta + falta, free throw, and full undo via real UI',compound)
+
  def possession():
-  tab(9);click('#p76Possession');click('button[data-action="stealAway"]');waitdb(lambda m:m.get('ballControlTeam')=='away')
-  eq(marker()['shotClockSeconds'],24);tab(1)
+  old=marker();target='away' if old.get('ballControlTeam')!='away' else 'home';tab(0);click('#p76Possession');click('button[data-action="steal'+target.title()+'"]');waitdb(lambda m:m.get('ballControlTeam')==target)
+  eq(marker()['shotClockSeconds'],24);eq(marker()['possession'],old['possession']);tab(1)
  record('Real possession transfer preserves separate alternating arrow',possession)
  def timeout_test():
-  tab(9);click('#p76V57TimeoutHome');click('#p76TimeoutConfirm');waitdb(lambda m:m.get('homeTimeoutRequest') is True)
+  tab(0);click('#p76V57TimeoutHome');click('#p76TimeoutConfirm');waitdb(lambda m:m.get('homeTimeoutRequest') is True)
   click('#p76V57TimeoutHome');click('#p76TimeoutConfirm');waitdb(lambda m:m.get('timeoutTeam')=='home' and m.get('homeTimeouts')==1)
   # Synthetic boundary only; the granted timeout above was a real click/transaction.
   dbupdate(hot+'/marcador',{'timeoutEndAt':int(time.time()*1000)-1});tab(1)
@@ -106,7 +122,7 @@ try:
   at=int(time.time()*1000)
   dbupdate(hot+'/marcador',{'clockRunning':True,'clockEndAt':at+50000,'shotClockRunning':True,'shotClockEndAt':at+800,'shotClockSide':'away','ballControlTeam':'away','timeoutEndAt':None})
   waitdb(lambda m:bool(m.get('shotClockPendingAt')) and m.get('shotClockSeconds')==0 and m.get('clockRunning') is False)
-  tab(9);click('#p76ShotSwitch');wait(lambda:show('#p76ShotResolution'));Select(elem('#p76ShotResolution')).select_by_value('offensive');click('#p76MatchDialogConfirm')
+  tab(0);click('#p76ShotSwitch');wait(lambda:show('#p76ShotResolution'));Select(elem('#p76ShotResolution')).select_by_value('offensive');click('#p76MatchDialogConfirm')
   waitdb(lambda m:not m.get('shotClockPendingAt') and m.get('shotClockSeconds')==14 and m.get('ballControlTeam')=='away');tab(1)
  record('Actual shot-clock expiry with adjudicated offensive rebound and 14 s',expiry)
  def period():
@@ -136,7 +152,7 @@ try:
   d.close();d.switch_to.window(overlay_tab)
  record('Overlay configuration persisted by explicit authorized config mode',shared)
  def finish():
-  d.switch_to.window(main);tab(0);click('#p76AdministrativeClose');wait(lambda:show('#p76AdministrativeReason'));elem('#p76AdministrativeReason').send_keys('Cierre QA ficticio');click('#p76MatchDialogConfirm')
+  d.switch_to.window(main);tab(7);click('#p76AdministrativeClose');wait(lambda:show('#p76AdministrativeReason'));elem('#p76AdministrativeReason').send_keys('Cierre QA ficticio');click('#p76MatchDialogConfirm')
   waitdb(lambda m:m.get('p76ClearedAfterFinish') is True);eq(dbvalue(hot+'/p76Jugadores/estadisticas/match-browser'),None)
   assert dbvalue(base+'/archivo/p76Jugadores/estadisticas/match-browser/home/h1/two')==1
   assert marker().get('p76PublicResult',{}).get('teamStats') is not None
@@ -144,7 +160,7 @@ try:
   d.save_screenshot(str(OUT/'overlay_final.png'))
  record('Actual administrative close, archive and synchronized final MVP/sponsors',finish)
  def preparation():
-  d.switch_to.new_window('tab');d.get(url+'P76_control_INTEGRACION.html?prueba='+prep+'&puntosRapidos=1');wait(lambda:show('#remotePanel'));tab(0)
+  d.switch_to.new_window('tab');d.get(url+'P76_control_INTEGRACION.html?prueba='+prep+'&puntosRapidos=1');wait(lambda:show('#remotePanel'));tab(7)
   btn=wait(lambda:next((x for x in d.find_elements(By.TAG_NAME,'button') if 'Preparar prueba 12 / 12' in x.text and x.is_displayed()),False));btn.click();wait(lambda:show('#p76MatchDialogConfirm'));click('#p76MatchDialogConfirm')
   path='pd76IntegrationV1/'+prep+'/operacion';wait(lambda:dbvalue(path+'/p76Jugadores/partidoActual').get('started') is True)
   curr=dbvalue(path+'/p76Jugadores/partidoActual');eq(len(dbvalue(path+'/p76Jugadores/nominas/'+curr['id']+'/home/players')),12)
@@ -157,6 +173,9 @@ finally:
  for c in drivers:
   try:c.quit()
   except:pass
+ fixture.stdin.close()
+ try:fixture.wait(timeout=5)
+ except subprocess.TimeoutExpired:fixture.kill()
  server.shutdown()
  report={'mode':'real Chrome + real Firebase SDK / Auth and RTDB emulators, synthetic data only','passed':sum(t['status']=='PASS' for t in results),'failed':sum(t['status']=='FAIL' for t in results),'results':results}
  (ROOT/'browser_results.json').write_text(json.dumps(report,indent=2));print('BROWSER_REPORT',json.dumps(report),flush=True)

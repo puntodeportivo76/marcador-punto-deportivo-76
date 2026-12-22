@@ -32,6 +32,7 @@ jobs:
           node test_partition.cjs
           node test_adapter.cjs
           node test_timing.cjs
+          node test_compound.cjs
       - name: Instalar SDK y emuladores fijados
         run: |
           npm install --no-audit --no-fund
@@ -40,6 +41,8 @@ jobs:
       - name: Firebase Auth y RTDB locales, benchmark y Selenium
         run: |
           test "$(node -p "require('./partition.js').PROJECT")" = "demo-pd76-integration"
+          export PD76_FIXTURE_PASSWORD="$(openssl rand -hex 24)"
+          export FIREBASE_DATABASE_EMULATOR_HOST=127.0.0.1:9000
           timeout 540s npx --no-install firebase emulators:exec --only auth,database --project demo-pd76-integration 'timeout 180s node test_emulator.cjs; n=$?; timeout 240s python3 test_browser.py; p=$?; test "$n" -eq 0 && test "$p" -eq 0'
       - name: Exportar resultados observados
         if: always()
@@ -53,7 +56,5 @@ jobs:
             dev003-integration/*_results.json
             dev003-integration/PD76_DEV003_INTEGRACION_junit.xml
             dev003-integration/browser_evidence
-            dev003-integration/database-debug.log
-            dev003-integration/firebase-debug.log
             dev003-integration/dist
           retention-days: 14
