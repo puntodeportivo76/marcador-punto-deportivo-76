@@ -1,0 +1,51 @@
+{
+  "mode": "offline DOM model; no real rendering or network",
+  "passed": 11,
+  "failed": 0,
+  "results": [
+    {
+      "name": "Initial scoreboard demo",
+      "status": "PASS"
+    },
+    {
+      "name": "Increment local score performs update",
+      "status": "PASS"
+    },
+    {
+      "name": "Clock tick does not rebuild DOM",
+      "status": "PASS"
+    },
+    {
+      "name": "Presentation view with category",
+      "status": "PASS"
+    },
+    {
+      "name": "Timeout view and countdown",
+      "status": "PASS"
+    },
+    {
+      "name": "Period table",
+      "status": "PASS"
+    },
+    {
+      "name": "Rest statistics",
+      "status": "PASS"
+    },
+    {
+      "name": "Closing three digits and non-fake MVP hidden",
+      "status": "PASS"
+    },
+    {
+      "name": "Sponsor and manual MVP config persists",
+      "status": "PASS"
+    },
+    {
+      "name": "Intro uses supplied muted video",
+      "status": "PASS"
+    },
+    {
+      "name": "Hide overlay",
+      "status": "PASS"
+    }
+  ]
+}

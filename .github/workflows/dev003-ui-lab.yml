@@ -1,0 +1,39 @@
+name: DEV-003 UI lab (sin Firebase ni despliegue)
+on:
+  push:
+    branches:
+      - 'dev/003-control-overlays-lab'
+    paths:
+      - 'dev003-ui/**'
+      - '.github/workflows/dev003-ui-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sintaxis y pruebas de modelos
+        run: |
+          python3 dev003-ui/tests/check_static.py
+          node dev003-ui/tests/test_models.cjs
+          node dev003-ui/tests/test_overlay_ui.cjs
+          node dev003-ui/tests/test_registration.cjs dev003-ui/candidate/P76_control_DEV003_UI_LAB.html
+      - name: Instalar Selenium
+        run: python3 -m pip install selenium==4.27.1
+      - name: Chrome real, exclusivamente datos ficticios
+        env:
+          PD76_EVIDENCE: dev003-ui/tests/browser_evidence
+        run: python3 dev003-ui/tests/test_selenium.py
+      - name: Guardar resultados y capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PD76-DEV003-Evidencias
+          path: |
+            dev003-ui/tests/*results.json
+            dev003-ui/tests/registration_result.json
+            dev003-ui/tests/browser_evidence
+          retention-days: 14

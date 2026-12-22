@@ -1,0 +1,112 @@
+{
+  "mode": "OFFLINE CAS in-memory; no Firebase SDK/network, no Selenium",
+  "source": "dev003/candidate/P76_control_DEV003_UI_LAB.html",
+  "tests": [
+    {
+      "name": "01 canasta y recibo atómicos",
+      "status": "PASS"
+    },
+    {
+      "name": "02 puntos ambos equipos",
+      "status": "PASS"
+    },
+    {
+      "name": "03 reintento idéntico no duplica",
+      "status": "PASS"
+    },
+    {
+      "name": "04 mismo ID distinto puntaje no confirma",
+      "status": "PASS"
+    },
+    {
+      "name": "05 mismo ID distinto operador no confirma",
+      "status": "PASS"
+    },
+    {
+      "name": "06 operador no autenticado no modifica",
+      "status": "PASS"
+    },
+    {
+      "name": "07 periodo incorrecto no modifica",
+      "status": "PASS"
+    },
+    {
+      "name": "08 partido incorrecto no modifica",
+      "status": "PASS"
+    },
+    {
+      "name": "09 jugador no habilitado no modifica",
+      "status": "PASS"
+    },
+    {
+      "name": "10 jugador excluido cinco faltas no modifica",
+      "status": "PASS"
+    },
+    {
+      "name": "11 partido cerrado no modifica",
+      "status": "PASS"
+    },
+    {
+      "name": "12 recibo huérfano no repite",
+      "status": "PASS"
+    },
+    {
+      "name": "13 evento huérfano no repite",
+      "status": "PASS"
+    },
+    {
+      "name": "14 diez solicitudes simultáneas",
+      "status": "PASS"
+    },
+    {
+      "name": "15 doble clic concurrente mismo ID",
+      "status": "PASS"
+    },
+    {
+      "name": "16 canasta últimos 2 minutos Q4 detiene relojes",
+      "status": "PASS"
+    },
+    {
+      "name": "17 recibo incoherente con evento no debe confirmar",
+      "status": "PASS"
+    },
+    {
+      "name": "18 recibo con otro lado no debe confirmar",
+      "status": "PASS"
+    },
+    {
+      "name": "19 recibo con reloj distinto no debe confirmar",
+      "status": "PASS"
+    },
+    {
+      "name": "20 recibo con resultado distinto no debe confirmar",
+      "status": "PASS"
+    },
+    {
+      "name": "21 recibo de otro periodo no debe confirmar",
+      "status": "PASS"
+    },
+    {
+      "name": "22 evento almacenado con otro lado no debe confirmar",
+      "status": "PASS"
+    },
+    {
+      "name": "23 ambos registros sin reloj no deben confirmar",
+      "status": "PASS"
+    },
+    {
+      "name": "24 ambos registros sin marcador no deben confirmar",
+      "status": "PASS"
+    },
+    {
+      "name": "25 reloj negativo coincidente no debe confirmar",
+      "status": "PASS"
+    },
+    {
+      "name": "26 marcador no canónico coincidente no debe confirmar",
+      "status": "PASS"
+    }
+  ],
+  "passed": 26,
+  "failed": 0
+}

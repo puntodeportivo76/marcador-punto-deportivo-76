@@ -1,0 +1,127 @@
+{
+  "mode": "offline pure functions; no Firebase or Selenium",
+  "passed": 30,
+  "failed": 0,
+  "results": [
+    {
+      "name": "Foul 0 confirmed squares",
+      "status": "PASS"
+    },
+    {
+      "name": "Foul 1 confirmed squares",
+      "status": "PASS"
+    },
+    {
+      "name": "Foul 2 confirmed squares",
+      "status": "PASS"
+    },
+    {
+      "name": "Foul 3 confirmed squares",
+      "status": "PASS"
+    },
+    {
+      "name": "Foul 4 confirmed squares",
+      "status": "PASS"
+    },
+    {
+      "name": "Foul 5 confirmed squares",
+      "status": "PASS"
+    },
+    {
+      "name": "Pending fifth indicated separately",
+      "status": "PASS"
+    },
+    {
+      "name": "Pending fourth warning",
+      "status": "PASS"
+    },
+    {
+      "name": "Non-finite and negative counts safe",
+      "status": "PASS"
+    },
+    {
+      "name": "Counts capped visually",
+      "status": "PASS"
+    },
+    {
+      "name": "Aggregate dedup, voids and FG denominator",
+      "status": "PASS"
+    },
+    {
+      "name": "Period aggregate Q2 only",
+      "status": "PASS"
+    },
+    {
+      "name": "Missing stats never fabricated",
+      "status": "PASS"
+    },
+    {
+      "name": "Empty ledger distinguishes no events",
+      "status": "PASS"
+    },
+    {
+      "name": "Free throws excluded from FG percentage",
+      "status": "PASS"
+    },
+    {
+      "name": "Three digit score and five team fouls",
+      "status": "PASS"
+    },
+    {
+      "name": "Clock from paused state",
+      "status": "PASS"
+    },
+    {
+      "name": "Running clocks use server offset timestamp",
+      "status": "PASS"
+    },
+    {
+      "name": "Shot cannot tick when main clock paused",
+      "status": "PASS"
+    },
+    {
+      "name": "Auto timeout",
+      "status": "PASS"
+    },
+    {
+      "name": "Expired timeout returns to scoreboard",
+      "status": "PASS"
+    },
+    {
+      "name": "First period short rest",
+      "status": "PASS"
+    },
+    {
+      "name": "Third period short rest",
+      "status": "PASS"
+    },
+    {
+      "name": "Half-time rest and pause",
+      "status": "PASS"
+    },
+    {
+      "name": "Team intro uses visible flag",
+      "status": "PASS"
+    },
+    {
+      "name": "Honor scoreboard disabled",
+      "status": "PASS"
+    },
+    {
+      "name": "Final uses frozen snapshot instead of reset score",
+      "status": "PASS"
+    },
+    {
+      "name": "No final stats if absent",
+      "status": "PASS"
+    },
+    {
+      "name": "Overtime normalization",
+      "status": "PASS"
+    },
+    {
+      "name": "Category/branch optional",
+      "status": "PASS"
+    }
+  ]
+}

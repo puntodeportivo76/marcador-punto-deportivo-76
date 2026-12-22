@@ -1,0 +1,74 @@
+/* PD76 DEV-003: new design for the existing registered play panel. */
+#controls #p76QuickPlays{
+ --pd-orange:#ff6500;--pd-dark:#050c15;--pd-line:#dd5a12;
+ background:var(--pd-dark);color:#f9fbff;border:1px solid #203343;border-radius:10px;
+ padding:5px;box-sizing:border-box
+}
+#controls #p76QuickPlays[hidden]{display:none!important}
+#controls #p76QuickPlays .p76-register-scoreboard{padding:3px;gap:5px;background:#030a11;border:0;border-bottom:1px solid #607080;border-radius:0;margin:0}
+#controls #p76QuickPlays .p76-register-team{grid-template-columns:minmax(0,1fr) auto auto;min-height:48px;border:2px solid var(--pd-orange);background:#091522;border-radius:8px;color:#fff;gap:5px;padding:4px;overflow:hidden}
+#controls #p76QuickPlays .p76-register-team[aria-pressed=true]{background:#321806;box-shadow:inset 0 0 0 1px #ffaa56}
+#controls #p76QuickPlays .p76-register-name{font-weight:900;font-size:clamp(12px,2.7vw,25px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#controls #p76QuickPlays .p76-register-team .p76-register-score{font-size:clamp(20px,4vw,42px);width:auto;min-width:2.4ch;background:transparent;color:#ff7a20;border:0;font-weight:900;font-variant-numeric:tabular-nums}
+#controls #p76QuickPlays .p76-register-team .p76-register-fouls{display:flex;gap:2px}
+#controls #p76QuickPlays .p76-register-team .p76-register-fouls i{border:1px solid #a8afba;width:clamp(5px,1vw,12px);height:clamp(5px,1vw,12px);border-radius:50%;background:transparent}
+#controls #p76QuickPlays .p76-register-team .p76-register-fouls i.on{background:#ff6500;border-color:#ff6500}
+#controls #p76QuickPlays .p76-dev003-tf{grid-column:1/-1;justify-self:center;font-size:10px;color:#dce7ef;letter-spacing:.02em}
+#controls #p76QuickPlays .p76-register-game-time{border:0;background:transparent;grid-template-columns:auto;gap:2px;padding:0 6px}
+#controls #p76QuickPlays #p76RegisterClock{color:#fff;font-size:clamp(20px,4vw,42px);font-weight:900}
+#controls #p76QuickPlays #p76RegisterPeriod{color:#d7e1ea}
+#controls #p76QuickPlays .p76-dev003-strip{display:flex;gap:5px;flex-wrap:wrap;justify-content:space-between;align-items:center;border-bottom:1px solid #607080;padding:4px 2px;margin:0 0 5px;font-size:clamp(10px,1.8vw,15px)}
+#controls #p76QuickPlays .p76-dev003-strip strong{color:#ff933f;font-variant-numeric:tabular-nums}
+#controls #p76QuickPlays .p76-dev003-strip button,#controls #p76QuickPlays .p76-dev003-pause,#controls #p76QuickPlays .p76-dev003-chronicle{min-height:30px;min-width:34px;padding:3px 7px;color:white;border:1px solid #ff7a20;background:#0c1826;border-radius:6px;font-weight:800}
+#controls #p76QuickPlays .p76-dev003-pause{background:#db4f00}
+#controls #p76QuickPlays section.p76-dev003-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:6px;align-items:stretch}
+#controls #p76QuickPlays .p76-roster-register,#controls #p76QuickPlays .p76-dev003-actions{min-width:0;padding:0 5px 5px;border:2px solid var(--pd-orange);border-radius:10px;background:#050c15;overflow:hidden}
+#controls #p76QuickPlays .p76-dev003-heading{font-size:clamp(13px,2vw,23px);margin:0 -5px 5px;padding:5px 8px;color:white;background:linear-gradient(90deg,#ff7400,#e75400);line-height:1.1;font-weight:900;text-align:left;overflow-wrap:anywhere}
+#controls #p76QuickPlays #p76SelectedPlayer{color:inherit;font-size:inherit}
+#controls #p76QuickPlays [aria-label="Dorsales"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0}
+#controls #p76QuickPlays [data-player]{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:58px;height:auto;border:1px solid transparent;color:var(--p76-jersey-ink,#000);background:none;padding:3px 1px;border-radius:6px;isolation:auto;font-weight:900}
+#controls #p76QuickPlays [data-player]::before{content:none}
+#controls #p76QuickPlays .p76-dev003-shirt{display:grid;place-items:center;width:min(100%,62px);aspect-ratio:1.32;line-height:1;font-size:clamp(16px,3.1vw,32px);position:relative;padding:5px 1px 2px;color:var(--p76-jersey-ink,#000);background:var(--p76-jersey,#fff);clip-path:polygon(24% 1%,37% 0,42% 13%,58% 13%,63% 0,76% 1%,100% 25%,86% 48%,76% 43%,76% 100%,24% 100%,24% 43%,14% 48%,0 25%);box-sizing:border-box}
+#controls #p76QuickPlays [data-player][aria-pressed=true]{border:2px solid #ff721a;background:#412009;box-shadow:0 0 0 1px #ffa560}
+#controls #p76QuickPlays [data-player][data-foul-state=warning]{border-color:#ffc234}
+#controls #p76QuickPlays [data-player][data-foul-state=excluded]{border-color:#ff343c;background:#391418}
+#controls #p76QuickPlays .p76-dev003-fouls{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;width:min(100%,64px);max-width:100%;padding:0 1px;box-sizing:border-box}
+#controls #p76QuickPlays .p76-dev003-fouls i{aspect-ratio:1;min-width:0;border:1px solid #c7d2de;border-radius:1px;box-sizing:border-box;background:transparent}
+#controls #p76QuickPlays .p76-dev003-fouls i.confirmed{background:#ff7317;border-color:#ff7317}
+#controls #p76QuickPlays .p76-dev003-fouls i.confirmed:nth-child(4){background:#ffc234;border-color:#ffc234}
+#controls #p76QuickPlays .p76-dev003-fouls i.confirmed:nth-child(5){background:#f12d3d;border-color:#f12d3d}
+#controls #p76QuickPlays .p76-dev003-fouls i.pending{background:repeating-linear-gradient(135deg,#cbd5e1 0 1px,transparent 1px 3px);border:1px dashed #ffb651}
+#controls #p76QuickPlays .p76-dev003-legend{font-size:10px;color:#c5d2df;padding:4px 3px 0;line-height:1.1}
+#controls #p76QuickPlays [aria-label="Acciones rápidas"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;align-content:start}
+#controls #p76QuickPlays :is([data-kind],#p76RegisterUndo,#p76RegisterAndOne){min-height:52px;padding:3px 2px;border:1.5px solid #ff6d12;background:#0b1724;color:#fff;border-radius:7px;font-weight:800;box-shadow:none;line-height:1.04}
+#controls #p76QuickPlays [data-kind="1"]{background:#dd4f00;color:#fff} 
+#controls #p76QuickPlays [data-kind="personal"]{border-color:#f45b61} 
+#controls #p76QuickPlays [data-kind="orb"],#controls #p76QuickPlays [data-kind="drb"]{border-color:#4cabed}
+#controls #p76QuickPlays #p76RegisterAndOne{background:linear-gradient(120deg,#b83b17 49%,#197248 50%)}
+#controls #p76QuickPlays [data-kind] strong{font-size:clamp(17px,2.6vw,28px)}
+#controls #p76QuickPlays [data-kind] small,#controls #p76QuickPlays #p76RegisterAndOne small{font-size:clamp(10px,1.45vw,15px);line-height:1.1;overflow-wrap:anywhere}
+#controls #p76QuickPlays [data-kind][disabled],#controls #p76QuickPlays #p76RegisterUndo[disabled],#controls #p76QuickPlays #p76RegisterAndOne[disabled]{opacity:.42;filter:saturate(.55)}
+#controls #p76QuickPlays .p76-dev003-more{grid-column:1/-1;font-size:12px;color:#ffb66d;border-top:1px solid #364756;padding-top:4px}
+#controls #p76QuickPlays .p76-dev003-more summary{cursor:pointer;padding:3px}
+#controls #p76QuickPlays .p76-dev003-more-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:3px}
+#controls #p76QuickPlays .p76-dev003-footer{display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:space-between;padding:4px 3px;border-top:1px solid #748293;margin-top:4px}
+#controls #p76QuickPlays .p76-dev003-last{font-size:12px;font-weight:700;color:#fff;overflow-wrap:anywhere}
+#controls #p76QuickPlays .p76-dev003-pending{font-size:11px;color:#c1dfcc}
+#controls #p76QuickPlays .p76-dev003-pending[data-waiting=true]{color:#ffcf68}
+@media(max-width:570px) and (orientation:portrait){#controls #p76QuickPlays section.p76-dev003-grid{grid-template-columns:1fr}}
+@media(orientation:landscape) and (max-height:450px){
+ #controls #p76QuickPlays{padding:2px}
+ #controls #p76QuickPlays .p76-register-team{min-height:34px;padding:2px}
+ #controls #p76QuickPlays .p76-register-scoreboard{padding:1px;gap:3px}
+ #controls #p76QuickPlays .p76-dev003-strip{padding:2px 1px;gap:3px;margin-bottom:3px}
+ #controls #p76QuickPlays .p76-dev003-strip button,#controls #p76QuickPlays .p76-dev003-pause{min-height:26px;padding:2px 4px}
+ #controls #p76QuickPlays .p76-dev003-heading{padding:3px 5px;margin-bottom:3px;font-size:14px}
+ #controls #p76QuickPlays [aria-label="Dorsales"]{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+ #controls #p76QuickPlays [data-player]{min-height:43px;padding:2px 0;gap:2px}
+ #controls #p76QuickPlays .p76-dev003-shirt{width:min(100%,43px);font-size:18px}
+ #controls #p76QuickPlays .p76-dev003-fouls{width:min(100%,42px);gap:1px}
+ #controls #p76QuickPlays :is([data-kind],#p76RegisterUndo,#p76RegisterAndOne){min-height:37px;height:auto;padding:2px}
+ #controls #p76QuickPlays [data-kind] strong{font-size:16px} 
+ #controls #p76QuickPlays .p76-dev003-legend,#controls #p76QuickPlays .p76-dev003-more,#controls #p76QuickPlays .p76-dev003-last{font-size:10px}
+ #controls #p76QuickPlays .p76-dev003-footer{padding:2px;margin-top:2px}
+}

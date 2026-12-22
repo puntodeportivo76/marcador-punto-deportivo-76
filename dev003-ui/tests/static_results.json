@@ -1,0 +1,211 @@
+{
+  "files": [
+    {
+      "file": "P76_CONTROL_PREVIEW_DEV003.html",
+      "sha256": "8713605adc1d2752f98aca7046dc8c9ea0abd103d3e15ac006081735e7dbeb56",
+      "count": 1,
+      "passed": 1,
+      "checks": [
+        {
+          "line": 76,
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "P76_control_DEV003_UI_LAB.html",
+      "sha256": "25af5ea1dcd69d887ad931bd4f0965a7a287d78dc95831318562ffa483f8f1e9",
+      "count": 34,
+      "passed": 34,
+      "checks": [
+        {
+          "line": 4,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 9,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 10,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 19,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 75,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 1211,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 1256,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 1453,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 2616,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 2643,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 2643,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 3755,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 3910,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 3910,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4025,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4086,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4131,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4152,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4211,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4283,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4328,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4433,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4493,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4630,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4663,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4697,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4749,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4772,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4895,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 4963,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 5437,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 5552,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 5784,
+          "passed": true,
+          "error": null
+        },
+        {
+          "line": 5829,
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "P76_overlays_DEV003_UI_LAB.html",
+      "sha256": "1f290412b042f64252ebc49b8c244fbdaf8eb448245617372c914bde7dfdadc1",
+      "count": 1,
+      "passed": 1,
+      "checks": [
+        {
+          "line": 7,
+          "passed": true,
+          "error": null
+        }
+      ]
+    }
+  ],
+  "passed": 36,
+  "count": 36,
+  "guard": "dev003ui isolated; no overlay writes; control same transaction/listener call sites"
+}
