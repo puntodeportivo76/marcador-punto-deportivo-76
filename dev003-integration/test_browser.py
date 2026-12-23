@@ -81,7 +81,7 @@ try:
  def profile_tabs():
   assert d.execute_script('return window.p76Audit?.enabled')
   tabs=d.execute_script("return [...document.querySelectorAll('#p76Tabs button[data-tab]')].filter(b=>!b.disabled&&b.getClientRects().length).map(b=>({id:b.dataset.tab,name:b.textContent.trim()}))")
-  assert len(tabs)>=6,tabs
+  assert {t["id"] for t in tabs}=={"0","1","7","9","10"},tabs
   for t in tabs:
    label='tab_'+t['id'];audit_phases[label]=t['name'];audit_phase(label);tab(t['id']);time.sleep(1.2)
   tab(1);time.sleep(1)
