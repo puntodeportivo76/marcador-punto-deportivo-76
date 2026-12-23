@@ -193,6 +193,36 @@ try:
   tab(1);wait(lambda:show('#p76QuickPlays') and len(d.find_elements(By.CSS_SELECTOR,'#p76QuickPlays [data-player]'))==12)
  record('Real preparation of a fresh 12/12 match through the UI',preparation)
  capture_audit('preparation')
+ def match_four_periods():
+  # Actual score/period/final UI actions; only clock boundary and break deadline accelerated.
+  livepath='pd76IntegrationV1/'+prep+'/operacion';mp=livepath+'/marcador'
+  def current():return dbvalue(mp)
+  match=dbvalue(livepath+'/p76Jugadores/partidoActual')['id']
+  eq(current()['homeScore'],0);eq(current()['awayScore'],0)
+  for q in range(1,5):
+   wait(lambda:current().get('q')==q and not current().get('breakActive') and not current().get('p76PeriodClosed'))
+   tab(1);click('#p76QuickPlays [data-register-side="home"]')
+   player=wait(lambda:next((b for b in d.find_elements(By.CSS_SELECTOR,'#p76QuickPlays [data-player]') if b.is_displayed() and b.is_enabled() and b.get_attribute('data-foul-state')!='excluded'),False))
+   player.click();play('2');wait(lambda:current().get('homeScore')==2*q)
+   at=int(time.time()*1000)
+   dbupdate(mp,{'clockRunning':True,'clockEndAt':at+2000,'clockRemainingMs':2000,'clockSeconds':2,'shotClockRunning':False,'shotClockEndAt':None,'shotClockPendingAt':None,'shotClockPendingSide':None})
+   wait(lambda:current().get('clockSeconds')==0 and not current().get('clockRunning'))
+   tab(0);click('#v10NextPartido');click('#p76MatchDialogConfirm')
+   wait(lambda:bool(current().get('p76PeriodResults',{}).get('Q'+str(q))))
+   if q<4:
+    if current().get('breakActive'):
+     dbupdate(mp,{'breakEndAt':int(time.time()*1000)-1000,'breakPaused':False})
+    wait(lambda:current().get('q')==q+1 and not current().get('breakActive'))
+   else:
+    wait(lambda:current().get('p76PeriodClosed') is True)
+  eq(current()['homeScore'],8);eq(current()['awayScore'],0)
+  click('#p76EndMatch');click('#p76MatchDialogConfirm')
+  wait(lambda:current().get('p76ClearedAfterFinish') is True)
+  final=current()['p76PublicResult']
+  eq(final['homeScore'],8);eq(final['awayScore'],0);eq(set(final['periodResults']),{'Q1','Q2','Q3','Q4'})
+  assert dbvalue('pd76IntegrationV1/'+prep+'/archivo/p76Jugadores/estadisticas/'+match) is not None
+  d.save_screenshot(str(OUT/'full_match_final.png'));capture_audit('control-full-match')
+ record('Accelerated four-quarter match with normal final, four recorded scores and archived statistics',match_four_periods)
  def audit_scope():
   assert len(audit_reports)>=3,audit_reports
   allrows=[x for report in audit_reports for x in report['report']['rows']]
