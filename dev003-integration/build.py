@@ -27,13 +27,17 @@ def sdk(s):
     s=s.replace('p76---desarrollo',PROJECT).replace('dev003ui-','dev003int-')
     return s
 control=sdk((BASE/'P76_control_DEV003_UI_LAB.html').read_text())
-control=once(control,'<head>','<head>'+CSP)
+control=once(control,'<head>','<head>'+CSP+'<script src="audit_metrics.js"></script>')
 control=once(control,"if(a[0]==='p76V2'&&a[1]==='pruebasControlB4043'&&a[2]===window.p76B4043Scope)return 'laboratorio:/'+a.slice(3).join('/')","if(a[0]==='pd76IntegrationV1'&&a[1]===window.p76B4043Scope)return 'laboratorio:/'+a.slice(2).join('/')")
 # Change markup URL scope handler before any SDK calls. Preserve strict per-scope prefixes.
 control=once(control,'</script>\n<script>\n(function(){\n const key=name', '</script><script src="partition.js"></script><script src="adapter.js"></script>\n<script>\n(function(){\n const key=name')
 control=rx(control,r'const ref=\(database,path=\'\'\)=>\{const key=String\(path\|\|\'\'\).*?\};', "const ref=(database,path='')=>window.p76LabRef(firebaseRef,database,path);",12)
 for op,adapter in [('get','Get'),('onValue','OnValue'),('update','Update'),('runTransaction','Tx')]:
     control=re.sub(r'window\.p76B406Wrap\("'+op+r'",diag_'+op+r'\)',f'window.p76B406Wrap("{op}",(...args)=>window.p76Lab{adapter}(diag_{op},...args))',control)
+# Audit raw SDK calls only; no-op unless audit=1, including partition-internal SDK requests.
+for op,adapter in [('get','Get'),('onValue','OnValue'),('update','Update'),('runTransaction','Tx')]:
+    control=control.replace(f'window.p76Lab{adapter}(diag_{op},...args)',f'window.p76Lab{adapter}(window.p76AuditWrap("{op}",diag_{op}),...args)')
+control=control.replace('window.p76B406Wrap("set",diag_set)','window.p76B406Wrap("set",window.p76AuditWrap("set",diag_set))')
 control=once(control,'import {getDatabase,ref as firebaseRef,onValue as diag_onValue,set as diag_set,get as diag_get,update as diag_update,runTransaction as diag_runTransaction,push}', 'import {getDatabase,connectDatabaseEmulator,goOffline,goOnline,ref as firebaseRef,onValue as diag_onValue,set as diag_set,get as diag_get,update as diag_update,runTransaction as diag_runTransaction,push}')
 control=once(control,'import {initializeAuth,indexedDBLocalPersistence','import {initializeAuth,connectAuthEmulator,indexedDBLocalPersistence')
 control=once(control,'const db=getDatabase(app),gameRef=ref(db,"marcador");','''if(!['127.0.0.1','localhost'].includes(location.hostname))throw Error('Candidato exclusivo de emulador');
@@ -62,7 +66,7 @@ for old in ['https://www.gstatic.com/firebasejs/','p76---desarrollo','AIzaSy','p
     if old in control: raise ValueError('Unexpected remote Firebase config: '+old)
 (OUT/'P76_control_INTEGRACION.html').write_text(control)
 overlay=sdk((BASE/'P76_overlays_DEV003_UI_LAB.html').read_text())
-overlay=once(overlay,'<head>','<head>'+CSP)
+overlay=once(overlay,'<head>','<head>'+CSP+'<script src="audit_metrics.js"></script>')
 overlay=once(overlay,"const demo=qs.get('modo')!=='dev';","const embed=qs.get('modo')==='embed';const demo=!embed&&qs.get('modo')!=='dev';")
 overlay=once(overlay,"if(demo){initDemo(vista);render()}else startDev();",'''if(embed){
  if(!validScope||!devHost||window.parent===window){fail('Vista integrada requiere control local');}
@@ -71,6 +75,7 @@ overlay=once(overlay,"if(demo){initDemo(vista);render()}else startDev();",'''if(
 overlay=once(overlay,"const devHost=['demo-pd76-integration.web.app','demo-pd76-integration.firebaseapp.com','p76-desarrollo.web.app','localhost','127.0.0.1'].includes(location.hostname);", "const devHost=['localhost','127.0.0.1'].includes(location.hostname);")
 overlay=once(overlay,"const {getAuth,onAuthStateChanged}=await import('./sdk/firebase-auth.js');","const {getAuth,connectAuthEmulator,onAuthStateChanged}=await import('./sdk/firebase-auth.js');")
 overlay=once(overlay,"const {getDatabase,ref,onValue}=await import('./sdk/firebase-database.js');","const {getDatabase,connectDatabaseEmulator,ref,onValue,set}=await import('./sdk/firebase-database.js');")
+overlay=once(overlay,"const {getDatabase,connectDatabaseEmulator,ref,onValue,set}=await import('./sdk/firebase-database.js');","const {getDatabase,connectDatabaseEmulator,ref,onValue:rawOnValue,set:rawSet}=await import('./sdk/firebase-database.js');const onValue=window.p76AuditWrap('onValue',rawOnValue),set=window.p76AuditWrap('set',rawSet);")
 overlay=once(overlay,"const auth=getAuth(app),db=getDatabase(app),prefix='p76V2/pruebasControlB4043/'+scope;", "const auth=getAuth(app);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});const db=getDatabase(app);connectDatabaseEmulator(db,'127.0.0.1',9000);const base='pd76IntegrationV1/'+scope,prefix=base+'/operacion';")
 # Separate explicit configuration mode from read-only display; shared settings by scope.
 overlay=once(overlay,"const STORE='p76-dev003-overlay-config:'", "let saveShared=null;const STORE='p76-dev003-overlay-config:'")
@@ -89,5 +94,5 @@ for old in ['https://www.gstatic.com/firebasejs/','p76---desarrollo','AIzaSy','p
     if old in overlay: raise ValueError('Unexpected remote Firebase config: '+old)
 (OUT/'P76_overlays_INTEGRACION.html').write_text(overlay)
 for f in ['p76-logo.webp','P76_Intro_8s.mp4']:shutil.copy2(BASE/f,OUT/f)
-for f in ['partition.js','adapter.js']:shutil.copy2(HERE/f,OUT/f)
+for f in ['partition.js','adapter.js','audit_metrics.js']:shutil.copy2(HERE/f,OUT/f)
 print(json.dumps({x.name:hashlib.sha256(x.read_bytes()).hexdigest() for x in OUT.iterdir() if x.is_file()},indent=2))

@@ -25,7 +25,7 @@ def fixture_call(op,path,value=None):
  r=json.loads(fixture.stdout.readline());assert r['ok'],r.get('error');return r.get('value')
 def dbvalue(path):return fixture_call('get',path)
 def dbupdate(path,obj):return fixture_call('update',path,obj)
-results=[];drivers=[];d=None
+results=[];drivers=[];d=None; audit_reports=[]; audit_phases={}; audit_errors=[]
 def driver():
  opt=Options()
  for x in ['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--window-size=1440,900','--no-first-run','--disable-sync','--log-level=3']:opt.add_argument(x)
@@ -50,23 +50,49 @@ def play(kind):click('#p76QuickPlays [data-kind="'+kind+'"]')
 def is_state(p,state):return elem('#p76QuickPlays [data-player="'+p+'"]').get_attribute('data-foul-state')==state
 def marker():return dbvalue(hot+'/marcador')
 def waitdb(pred):wait(lambda:pred(marker()))
+def audit_phase(name):
+ try:
+  d.execute_script("if(window.p76Audit?.enabled) window.p76Audit.phase(arguments[0])",name)
+ except Exception: pass
+def capture_audit(label):
+ try:
+  report=d.execute_script("return window.p76Audit?.enabled?window.p76Audit.report():null")
+  if report:audit_reports.append({'page':label,'report':report})
+ except Exception as e:audit_errors.append(str(type(e).__name__))
 def record(name,fn):
- try:fn();results.append({'name':name,'status':'PASS'});print('PASS',name,flush=True);return True
+ phase='action_'+str(len(results)+1);audit_phases[phase]=name;audit_phase(phase)
+ start=time.perf_counter()
+ try:fn();results.append({'name':name,'status':'PASS','elapsed_ms':round((time.perf_counter()-start)*1000)});print('PASS',name,flush=True);return True
  except Exception as e:
-  results.append({'name':name,'status':'FAIL','detail':traceback.format_exc()[-3500:]});print('FAIL',name,traceback.format_exc()[-2500:],flush=True)
+  results.append({'name':name,'status':'FAIL','elapsed_ms':round((time.perf_counter()-start)*1000),'detail':traceback.format_exc()[-3500:]});print('FAIL',name,traceback.format_exc()[-2500:],flush=True)
   if d:
    d.save_screenshot(str(OUT/('failed_'+str(len(results))+'.png')))
    (OUT/('failed_'+str(len(results))+'_browser.json')).write_text(json.dumps(d.get_log('browser'),indent=2))
   return False
 def shot_value(x):return marker().get('shotClockSeconds')==x
 try:
- d=driver();d.get(url+'P76_control_INTEGRACION.html?prueba='+scope+'&puntosRapidos=1')
+ d=driver();d.get(url+'P76_control_INTEGRACION.html?prueba='+scope+'&puntosRapidos=1&audit=1')
  def initial():
   login('operator-a@example.test');ready();wait(lambda:d.execute_script('return window.p76LabOnline===true'))
   eq(len(d.find_elements(By.CSS_SELECTOR,'#p76QuickPlays [data-player] .p76-dev003-fouls i')),60)
   eq(len(d.find_elements(By.CSS_SELECTOR,'[data-player="h3"] i.confirmed')),3);assert is_state('h4','warning');assert is_state('h5','excluded')
   d.save_screenshot(str(OUT/'control_real.png'))
  if not record('Login, live roster jerseys and confirmed fouls (full control)',initial):raise RuntimeError('Initial integration blocked; dependent tests not executed')
+ def profile_tabs():
+  assert d.execute_script('return window.p76Audit?.enabled')
+  tabs=d.execute_script("return [...document.querySelectorAll('#p76Tabs button[data-tab]')].filter(b=>!b.disabled&&b.getClientRects().length).map(b=>({id:b.dataset.tab,name:b.textContent.trim()}))")
+  assert len(tabs)>=6,tabs
+  for t in tabs:
+   label='tab_'+t['id'];audit_phases[label]=t['name'];audit_phase(label);tab(t['id']);time.sleep(1.2)
+  tab(1);time.sleep(1)
+  audit_phase('idle_paused');audit_phases['idle_paused']='Inactividad sin juego (8 s)'
+  time.sleep(8)
+  audit_phase('profile_check');r=d.execute_script('return window.p76Audit.report()')
+  assert any(x['kind'].startswith('snapshot_') for x in r['rows']),r
+  assert not any(x['phase']=='idle_paused' and x['kind'] in ['set_start','update_start','runTransaction_start'] for x in r['rows']),r
+  capture_audit('control-tabs-idle')
+ record('Audit every visible tab and paused idle: no SDK writes',profile_tabs)
+
  def points():
   select_player('h1');play('2');waitdb(lambda m:m.get('homeScore')==2);wait(lambda:text('#p76RegisterHomeScore')=='2')
   stats=dbvalue(hot+'/p76Jugadores/estadisticas/match-browser/home')
@@ -138,36 +164,49 @@ try:
  record('Shared subscriptions: logical consumers versus SDK subscriptions',subscriptions)
  main=d.current_window_handle
  def overlay():
-  d.switch_to.new_window('tab');d.get(url+'P76_overlays_INTEGRACION.html?modo=dev&prueba='+scope)
-  wait(lambda:show('#stage'));wait(lambda:str(marker()['homeScore']) in text('#stage'))
+  d.switch_to.new_window('tab');d.get(url+'P76_overlays_INTEGRACION.html?modo=dev&audit=1&prueba='+scope)
+  wait(lambda:show('#stage'));audit_phase('overlay_connected');wait(lambda:str(marker()['homeScore']) in text('#stage'))
   assert show('.scorebar');d.save_screenshot(str(OUT/'overlay_connected.png'))
  record('Read-only overlay synchronizes actual marker via same authenticated origin',overlay)
  overlay_tab=d.current_window_handle
  def shared():
-  d.switch_to.new_window('tab');conf=d.current_window_handle;d.get(url+'P76_overlays_INTEGRACION.html?modo=dev&config=1&prueba='+scope)
-  wait(lambda:show('#configPanel') and show('#stage'));time.sleep(.4)
+  d.switch_to.new_window('tab');conf=d.current_window_handle;d.get(url+'P76_overlays_INTEGRACION.html?modo=dev&config=1&audit=1&prueba='+scope)
+  wait(lambda:show('#configPanel') and show('#stage'));audit_phase('overlay_config');time.sleep(.4)
   elem('[name=sponsors]').clear();elem('[name=sponsors]').send_keys('Auspiciador de prueba');elem('[name=mvp_name]').send_keys('MVP FICTICIO');elem('[name=mvp_number]').send_keys('26')
   click('#configForm button[type=submit]');wait(lambda:dbvalue(base+'/meta/overlayConfig') is not None)
   eq(dbvalue(base+'/meta/overlayConfig')['mvp']['name'],'MVP FICTICIO')
-  d.close();d.switch_to.window(overlay_tab)
+  capture_audit('overlay-config');d.close();d.switch_to.window(overlay_tab)
  record('Overlay configuration persisted by explicit authorized config mode',shared)
  def finish():
-  d.switch_to.window(main);tab(7);click('#p76AdministrativeClose');wait(lambda:show('#p76AdministrativeReason'));elem('#p76AdministrativeReason').send_keys('Cierre QA ficticio');click('#p76MatchDialogConfirm')
+  d.switch_to.window(main);audit_phase('administrative_close');tab(7);click('#p76AdministrativeClose');wait(lambda:show('#p76AdministrativeReason'));elem('#p76AdministrativeReason').send_keys('Cierre QA ficticio');click('#p76MatchDialogConfirm')
   waitdb(lambda m:m.get('p76ClearedAfterFinish') is True);eq(dbvalue(hot+'/p76Jugadores/estadisticas/match-browser'),None)
   assert dbvalue(base+'/archivo/p76Jugadores/estadisticas/match-browser/home/h1/two')==1
   assert marker().get('p76PublicResult',{}).get('teamStats') is not None
-  d.switch_to.window(overlay_tab);wait(lambda:elem('#stage').get_attribute('data-mode')=='cierre');wait(lambda:'mvp ficticio' in text('#stage').casefold() and 'auspiciador de prueba' in text('#stage').casefold())
-  d.save_screenshot(str(OUT/'overlay_final.png'))
+  capture_audit('control-final');d.switch_to.window(overlay_tab);audit_phase('overlay_final');wait(lambda:elem('#stage').get_attribute('data-mode')=='cierre');wait(lambda:'mvp ficticio' in text('#stage').casefold() and 'auspiciador de prueba' in text('#stage').casefold())
+  d.save_screenshot(str(OUT/'overlay_final.png'));capture_audit('overlay-final')
  record('Actual administrative close, archive and synchronized final MVP/sponsors',finish)
  def preparation():
-  d.switch_to.new_window('tab');d.get(url+'P76_control_INTEGRACION.html?prueba='+prep+'&puntosRapidos=1');wait(lambda:show('#remotePanel'));tab(7)
+  d.switch_to.new_window('tab');d.get(url+'P76_control_INTEGRACION.html?prueba='+prep+'&puntosRapidos=1&audit=1');wait(lambda:show('#remotePanel'));tab(7)
   btn=wait(lambda:next((x for x in d.find_elements(By.TAG_NAME,'button') if 'Preparar prueba 12 / 12' in x.text and x.is_displayed()),False));btn.click();wait(lambda:show('#p76MatchDialogConfirm'));click('#p76MatchDialogConfirm')
   path='pd76IntegrationV1/'+prep+'/operacion';wait(lambda:dbvalue(path+'/p76Jugadores/partidoActual').get('started') is True)
   curr=dbvalue(path+'/p76Jugadores/partidoActual');eq(len(dbvalue(path+'/p76Jugadores/nominas/'+curr['id']+'/home/players')),12)
   tab(1);wait(lambda:show('#p76QuickPlays') and len(d.find_elements(By.CSS_SELECTOR,'#p76QuickPlays [data-player]'))==12)
  record('Real preparation of a fresh 12/12 match through the UI',preparation)
+ capture_audit('preparation')
+ def audit_scope():
+  assert len(audit_reports)>=3,audit_reports
+  allrows=[x for report in audit_reports for x in report['report']['rows']]
+  starts=[x for x in allrows if x['kind']=='runTransaction_start']
+  assert starts and all(x['path'] not in ['/','?'] and x['path'].startswith('pd76IntegrationV1/<scope>') for x in starts),starts
+  assert any(x['kind']=='tx_callback_first' and x['bytes']>0 for x in allrows)
+  assert any(x['kind']=='snapshot_update' and x['bytes']>0 for x in allrows)
+ record('Audit observed SDK transactions never target global root; snapshot sizes recorded',audit_scope)
 finally:
  if d:
+  try:
+   for handle in d.window_handles:
+    d.switch_to.window(handle);capture_audit('final-open-tab')
+  except Exception:pass
   try:(OUT/'browser_logs.json').write_text(json.dumps(d.get_log('browser'),indent=2))
   except Exception:pass
  for c in drivers:
@@ -178,5 +217,6 @@ finally:
  except subprocess.TimeoutExpired:fixture.kill()
  server.shutdown()
  report={'mode':'real Chrome + real Firebase SDK / Auth and RTDB emulators, synthetic data only','passed':sum(t['status']=='PASS' for t in results),'failed':sum(t['status']=='FAIL' for t in results),'results':results}
+ (ROOT/'audit_sdk_results.json').write_text(json.dumps({'mode':'emulator SDK calls, not transport bytes or real billing','phases':audit_phases,'captures':audit_reports,'capture_errors':audit_errors},indent=2))
  (ROOT/'browser_results.json').write_text(json.dumps(report,indent=2));print('BROWSER_REPORT',json.dumps(report),flush=True)
 if not results or report['failed']:raise SystemExit(1)

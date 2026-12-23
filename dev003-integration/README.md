@@ -13,6 +13,11 @@
 ## CI
 En GitHub Actions (rama de laboratorio), contraseña ficticia aleatoria efímera por ejecución, acceso de fixtures mediante SDK Admin limitado a emulador loopback, sin credenciales incorporadas ni logs de autenticación en artefactos. Instalar dependencias fijadas y ejecutar Auth/Realtime Database emuladores. Benchmark A/B usa el mismo código real de registro de anotación y la misma carga sintética con catálogo e historial de ~512 KB. Reporta p50/p95 de confirmación de SDK y volumen JSON de callbacks, **no** latencia Chile/nube ni bytes facturables. Prueba reglas, concurrencia y duplicación. Selenium ejecuta el control completo y overlay conectado contra emulador; no reemplaza QA de Firebase remoto. Evidencia JUnit exportada con resultados observados, no sube ni modifica TestLink.
 
+## Instrumentación DEV-002: auditoría ampliada
+- `?audit=1` activa medición en cada invocación cruda al SDK; sin parámetro el wrapper es identidad. Se registran get/set/update/runTransaction, intentos y reintentos del callback, alta/baja de escucha remota a nivel SDK, snapshot inicial y actualizaciones y latencia de resolución.
+- El informe `audit_sdk_results.json` separa pestañas y fases de prueba, duración de casos y bytes JSON; nunca guarda valores de datos. Los snapshots del adaptador ya no se confunden con cada consumidor lógico. El navegador mide inactividad pausada, operaciones del juego, cierre y preparación, y overlays. Los bytes son tamaños JSON de los callbacks, NO bytes de red o facturados.
+- La auditoría remota necesitará configuración y reglas verificadas de un ámbito dedicado en Desarrollo, no una conversión directa de las reglas de fixtures ni credenciales en código. Mantener el proyecto remoto fuera de la CI emulada.
+ 
 ## Puerta de promoción
 1. CI verde y revisión de evidencias; comprobar también faltas especiales, tiros libres y canasta+falta, 24/14 y todos los distintos vencimientos/reinicios, periodos y prórroga, sustituciones, crónica CSV, permisos, dos dispositivos reales.
 2. Medir p50/p95 y consumo real bajo red chilena en ámbito de Desarrollo con credenciales autorizadas y reglas específicas revisadas. Validar migración, rollback, acceso de visor sin datos personales y reglas completas. No reutilizar proyecto ficticio ni las reglas fixtures.

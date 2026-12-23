@@ -33,6 +33,7 @@ jobs:
           node test_adapter.cjs
           node test_timing.cjs
           node test_compound.cjs
+          node test_audit.cjs
       - name: Instalar SDK y emuladores fijados
         run: |
           npm install --no-audit --no-fund
